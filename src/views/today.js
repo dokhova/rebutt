@@ -9,6 +9,7 @@ import { gutScore, weekComfort, toneOf, fiberOf, waterOf, hasData } from '../dom
 import { suggestionsFor, suggestionsFromHistory, litres } from '../domain/suggestions.js';
 import { cycleDay, cycleHint, isPeriodDay } from '../domain/cycle.js';
 import { DEMO_TIP_CALM } from '../domain/demo.js';
+import { friendsHomeView } from './friends.js';
 
 /** На главной — не больше двух подсказок, одна строка каждая: читать должно быть быстро */
 const MAX_TIPS = 2;
@@ -52,7 +53,10 @@ export function todayView(app) {
     tips: tipsOf(s, day, sc, tone, isToday, todayK, { targets: dailyTargets(p), goals: p.goals }),
 
     ...cycleCard(p, day, cd),
-    timeline: timeline(app, sel, day, p)
+    timeline: timeline(app, sel, day, p),
+
+    // трекинг с друзьями — над «Комфорт кишечника» (views/friends.js)
+    ...friendsHomeView(app)
   };
 }
 

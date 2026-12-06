@@ -5,7 +5,7 @@ import { telegramInitData } from './telegram.js';
 
 const TIMEOUT_MS = 45000;
 
-async function post(path, body, timeoutMs = TIMEOUT_MS) {
+export async function post(path, body, timeoutMs = TIMEOUT_MS) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

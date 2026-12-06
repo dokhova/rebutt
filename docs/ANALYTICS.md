@@ -116,6 +116,14 @@
 | `export_clicked` | экспорт | `format` (`csv` / `pdf_report`), `rows` / `days` |
 | `support_clicked` | «Написать в Telegram» | `source` |
 | `data_deleted` / `data_delete_cancelled` | «Удалить все данные» | — |
+| `friends_invite_clicked` | «Позвать» в блоке друзей или «+» в ряду аватаров | `source`, `members` |
+| `friends_invite_shared` | «Отправить в Telegram» / «Копировать» в модалке «Позвать» | `via`: `telegram` / `copy` |
+| `friends_joined` / `friends_join_failed` | Вошли в группу по ссылке `startapp=f_<код>` | `members` / `reason` |
+| `friends_member_opened` | Тап по аватару в блоке друзей | `source`, `is_me` |
+| `friends_info_opened` | «?» в блоке друзей | `source`: `home` / `insights` |
+| `friends_remind_clicked` | Колокольчик в блоке или «Напомнить» в карточке друга | `source`, `count` |
+| `friends_removed` / `friends_left` | «Убрать из трекинга» / «Выйти из группы» (со второго нажатия) | — |
+| `friends_week_switched` / `insights_week_switched` | ‹ › в блоке друзей / в графике Инсайтов | `offset` (0 — текущая неделя) |
 
 ## Что собрать в PostHog
 
@@ -126,6 +134,7 @@
 5. **Качество дня:** среднее `gut_score` из `entry_saved` по неделям; разбивка по `food_tone`.
 6. **Ярлык на экране «Домой»:** воронка `home_prompt_shown` → `home_prompt_add_clicked` → `home_prompt_added` с разбивкой по `os`.
 7. **Документы и поддержка:** `legal_doc_opened` по `doc`, `support_clicked`.
+8. **Друзья:** воронка `friends_invite_clicked` → `friends_invite_shared` → `friends_joined`; удержание тех, кто в группе, против тех, кто нет.
 
 ## SQL в Supabase
 

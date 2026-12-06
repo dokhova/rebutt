@@ -2,6 +2,7 @@
 import { APP_NAME } from '../config.js';
 import { SOURCES, infoCards } from '../domain/sources.js';
 import { dailyTargets } from '../domain/targets.js';
+import { friendsModalView } from './friends.js';
 
 const INFO_TOPICS = ['fiber', 'water', 'targets', 'bristol', 'comfort', 'cycle', 'tips'];
 
@@ -32,7 +33,7 @@ export function shellView(app, screen, edit = null) {
     showEdit: !!edit,
     closeEdit: () => (edit === 'meal' ? app.closeMeal() : edit === 'entry' ? app.closeEntry() : app.closeWater()),
     edit: { meal: edit === 'meal', entry: edit === 'entry', water: edit === 'water' },
-    showTabs: withTabs && !edit && !s.keyboard && !s.assistant && !s.homePrompt && !s.addSheet,
+    showTabs: withTabs && !edit && !s.keyboard && !s.assistant && !s.homePrompt && !s.addSheet && !s.friendsModal,
     showAddSheet: !!s.addSheet && withTabs,
     // шторка ИИ: середина экрана или весь экран (core/sheet-drag.js)
     sheetCls: 'sheet slide-up' + (s.sheetFull ? ' full' : ''),
@@ -49,6 +50,7 @@ export function shellView(app, screen, edit = null) {
     info: Object.fromEntries(INFO_TOPICS.map((id) => [id, () => app.openInfo(id)])),
     ...infoCardView(app),
     ...homePromptView(app),
+    ...friendsModalView(app),
 
     toast: s.toast,
     hasToast: !!s.toast
