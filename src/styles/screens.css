@@ -570,7 +570,7 @@ button.onb-back { background: var(--btn-glass); border: 1px solid var(--line-2);
 [data-theme="dark"] .fr-add { background: rgba(255, 255, 255, .06); }
 .fr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .fr-title { display: flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; }
-.fr-sub { font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-sub { font-size: 13px; line-height: 17px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } /* длинный список имён — во вторую строку, без обрезки на полуслове */
 .fr-sub.done { color: var(--accent-text); }
 .fr-pill { flex-shrink: 0; min-height: 36px; padding: 0 13px; border: 0; border-radius: 18px; background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 600; }
 .fr-bell { flex-shrink: 0; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; }

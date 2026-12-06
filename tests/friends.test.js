@@ -61,7 +61,7 @@ test('друзья: подписи блока', () => {
   assert.equal(groupStatus([me, mem('Лена', 30, [1])], T, addDays).text, 'Лена ещё нет');
   assert.deepEqual(groupStatus([me, mem('Лена', 30, [1])], T, addDays).waiting, ['Лена']);
   assert.equal(groupStatus([me, mem('Маша', 30, [0])], T, addDays).text, 'Все отметились');
-  assert.equal(groupStatus([mem('Я', 30, [1], { me: true }), mem('Маша', 30, [0])], T, addDays).text, 'Отметься, чтобы продолжить серию');
+  assert.equal(groupStatus([mem('Я', 30, [1], { me: true }), mem('Маша', 30, [0])], T, addDays).text, 'Отметься — серия ждёт');
   assert.equal(groupStatus([mem('Я', 30, [1], { me: true }), mem('Лена', 30, [1]), mem('Олег', 30, [1])], T, addDays).text, 'Ты, Лена и Олег ещё нет');
 });
 

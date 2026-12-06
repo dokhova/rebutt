@@ -91,7 +91,7 @@ export function groupStatus(members, todayK, addDays) {
   if (!meWaiting && !waiting.length) {
     return { text: fresh.length ? namesList(fresh.map((m) => firstName(m.name))) + ' с вами с сегодня' : 'Все отметились', done: !fresh.length, waiting: [] };
   }
-  if (meWaiting && !waiting.length) return { text: 'Отметься, чтобы продолжить серию', done: false, waiting: [] };
+  if (meWaiting && !waiting.length) return { text: 'Отметься — серия ждёт', done: false, waiting: [] };
   const names = waiting.map((m) => firstName(m.name));
   return { text: namesList(meWaiting ? ['Ты', ...names] : names) + ' ещё нет', done: false, waiting: waiting.map((m) => m.id) };
 }
