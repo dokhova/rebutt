@@ -39,7 +39,15 @@ const LS_HOME_PROMPT = 'gt_home_prompt';
 /** Код приглашения, по которому уже входили: повторный запуск по той же ссылке не возвращает в группу, из которой вышли */
 const LS_FRIEND_JOIN = 'gt_friend_join';
 /** Как часто обновлять друзей с сервера, пока приложение открыто */
-const FRIENDS_REFRESH_MS = 60000;
+const FRIENDS_REFRESH_MS = 15000;
+/** Пока открыты «Сегодня» или «Инсайты», друзья подтягиваются сами — видно, кто только что отметился или пришёл */
+const FRIENDS_POLL_MS = 30000;
+/** Последнее состояние друзей на устройстве — блок виден сразу при запуске, не дожидаясь сервера */
+const LS_FRIENDS = 'gt_friends';
+
+function readFriendsCache() {
+  try { const c = JSON.parse(localStorage.getItem(LS_FRIENDS) || 'null'); return c && Array.isArray(c.members) ? c : null; } catch (_) { return null; }
+}
 const TOAST_MS = 3500;
 const EXAMPLE_SCAN_MS = 1600;
 const PROFILE_SAVE_DELAY_MS = 700;
@@ -173,7 +181,8 @@ export default class App extends Component {
       toast: '',
       exampleN: 0,
       // трекинг с друзьями (views/friends.js): null — ещё не загружали; { group: null | { code }, me, members }
-      friends: IS_DEMO ? (location.hash === '#solo' ? { group: null, me: 'me', members: [] } : demoFriends(DEMO_TODAY, addDays)) : null,
+      // без сервера (до ответа) — последнее известное с устройства, иначе «Трекай с друзьями»: блок виден сразу
+      friends: IS_DEMO ? (location.hash === '#solo' ? { group: null, me: 'me', members: [] } : demoFriends(DEMO_TODAY, addDays)) : (readFriendsCache() || { group: null, me: '', members: [] }),
       friendsModal: null,   // null | { kind: 'info' } | { kind: 'invite', code } | { kind: 'member', id }
       friendsConfirm: false, // в карточке друга нажали «Убрать» / «Выйти» один раз — ждём подтверждения
       friendsWeek: 0,       // неделя в блоке друзей в Инсайтах: 0 — текущая, -1 — прошлая…
@@ -208,6 +217,12 @@ export default class App extends Component {
     onHomeScreenAdded(() => this.homeScreenAdded());
     // «Настройки» в меню «⋯» Telegram — ведут в профиль (там и ярлык на экран «Домой»)
     showSettingsButton(() => { if (this.state.profile.onboardedAt) { track('settings_button_clicked'); this.navigate('profile'); } });
+    // друзья: обновляем, пока открыт экран с блоком, и сразу при возвращении в приложение
+    this.friendsTimer = setInterval(() => {
+      const t = this.state;
+      if (document.visibilityState === 'visible' && (t.screen === 'today' || t.screen === 'insights')) this.loadFriends(true);
+    }, FRIENDS_POLL_MS);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.loadFriends(true); });
     installSheetDrag({
       onSnap: (kind, full) => this.snapSheet(kind, full),
       onClose: () => this.setState({ assistant: false })
@@ -277,6 +292,9 @@ export default class App extends Component {
     }
     if ((prev.log !== s.log || prev.profile !== s.profile) && s.profile.onboardedAt) store.saveLocal(s.profile, s.log);
     if (prev.form !== s.form) this.saveDraft(prev.form);
+    if (prev.friends !== s.friends && !IS_DEMO) {
+      try { if (s.friends) localStorage.setItem(LS_FRIENDS, JSON.stringify(s.friends)); else localStorage.removeItem(LS_FRIENDS); } catch (_) { /* приватный режим */ }
+    }
   }
 
   // ---------- черновик «+» на устройстве: переживает закрытие шторки и перезапуск приложения ----------
