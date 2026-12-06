@@ -6,7 +6,12 @@
 
 <div class="gcard g-violet ins-hero">
   <!-- подпись — отдельной строкой во всю ширину (не переносится из-за плашки справа), ниже — процент и плашка -->
-  <div class="g-label ins-label">Кишечник работал в среднем</div>
+  <div class="ins-label-row">
+    <div class="g-label ins-label">Кишечник работал в среднем</div>
+    <!-- ‹ › — по 7 дней назад и вперёд (App.shiftInsightsWeek) -->
+    <button class="{{insPrevCls}}" onClick="{{insPrev}}" aria-label="Прошлая неделя"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <button class="{{insNextCls}}" onClick="{{insNext}}" aria-label="Следующая неделя"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+  </div>
   <div class="ins-hero-top">
     <div class="ins-value num">{{avg}}<sc-if value="{{hasAvg}}"><span class="hero-unit">%</span></sc-if></div>
     <div class="ins-word">{{avgWord}}</div>
@@ -26,6 +31,36 @@
   <div class="gcard g-lav gtile ins-tile"><span class="g-label">Чаще всего <button class="info-btn on-glass" onClick="{{info.bristol}}" aria-label="Что значит тип стула">?</button></span><span class="{{topTypeCls}}">{{topType}}<span class="gunit">{{topTypeUnit}}</span></span></div>
   <div class="gcard g-sage gtile ins-tile"><span class="g-label">Дни с дискомфортом</span><span class="gvalue num">{{symptomDays}}<span class="gunit"> / {{pastDays}}</span></span></div>
 </div>
+
+<!-- трекинг с друзьями: серия и неделя (views/friends.js → friendsInsightsView) -->
+<sc-if value="{{frIns.show}}">
+<div class="fr-card fr-ins">
+  <div class="fr-ins-top">
+    <div class="fr-avs">
+      <sc-for list="{{frIns.avatars}}" as="a">
+        <span class="fr-av" style="{{a.z}}" aria-label="{{a.label}}"><span class="fr-ring" style="{{a.ring}}"><span class="{{a.cls}}">{{a.letter}}</span></span></span>
+      </sc-for>
+    </div>
+    <div class="fr-text">
+      <div class="fr-title">{{frIns.title}} <button class="info-btn" onClick="{{frIns.info}}" aria-label="Как работает трекинг с друзьями">?</button></div>
+      <div class="fr-sub">{{frIns.best}}</div>
+    </div>
+  </div>
+  <div class="fr-week">
+    <button class="{{frIns.prevCls}}" onClick="{{frIns.prev}}" aria-label="Прошлая неделя"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <span class="fr-week-label">{{frIns.week}}</span>
+    <button class="{{frIns.nextCls}}" onClick="{{frIns.next}}" aria-label="Следующая неделя"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+  </div>
+  <div class="fr-days">
+    <sc-for list="{{frIns.days}}" as="d">
+      <div class="fr-daycol">
+        <span class="{{d.cls}}"><sc-if value="{{d.on}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if></span>
+        <span class="fr-dow">{{d.dow}}</span>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</sc-if>
 
 <div class="gcard g-deep ins-note">
   <div class="g-label">ИИ заметил</div>

@@ -6,6 +6,9 @@ export const APP_NAME = 'Rebutt';
 // Версия берётся из package.json (см. vite.config.js → define)
 export const APP_VERSION = __APP_VERSION__;
 
+// Бот в Telegram: приглашения друзьям ведут сюда — t.me/<бот>?startapp=f_<код>
+export const BOT_USERNAME = 'Rebutt_bot';
+
 // Поддержка
 export const SUPPORT_URL = 'https://t.me/the_dokhova';
 

@@ -34,3 +34,19 @@ export const DEMO_ANSWERS = {
 };
 export const DEMO_ANSWER_DEFAULT = 'В рабочей версии ответит ИИ на основе ваших записей и еды.';
 export const DEMO_TIP_CALM = 'Овсянка утром уже 4-й раз совпадает со стулом типа 3–4. Оставьте её в завтраке.';
+
+/** Друзья в демо: Лена сегодня ещё не отметилась, Олег — да. /?demo#solo — без друзей. */
+export function demoFriends(todayK, addDays) {
+  const days = (skip, c) => Object.fromEntries(Array.from({ length: 14 }, (_, i) => i)
+    .filter((i) => !skip.includes(i))
+    .map((i) => [addDays(todayK, -i), { m: true, c: c - (i % 3) * 4 }]));
+  return {
+    group: { code: 'DEMO42' },
+    me: 'me',
+    members: [
+      { id: 'me', name: 'Маша', me: true, joinedDay: addDays(todayK, -7), days: {} },
+      { id: 'lena', name: 'Лена', joinedDay: addDays(todayK, -7), days: days([0, 9], 66) },
+      { id: 'oleg', name: 'Олег', joinedDay: addDays(todayK, -6), days: days([10, 11], 78) }
+    ]
+  };
+}

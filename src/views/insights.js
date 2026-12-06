@@ -4,17 +4,20 @@ import { parseKey, addDays, MONTHS_GEN, WEEKDAYS_SHORT } from '../domain/dates.j
 import { gutScore, symptomsOf, toneOf, hasData, TONE_WORD } from '../domain/score.js';
 import { cycleDay, daysToLuteal } from '../domain/cycle.js';
 import { splitSentences } from '../domain/text.js';
+import { friendsInsightsView } from './friends.js';
 
 const BAR_MIN_PCT = 8;
 
 export function insightsView(app) {
-  const s = app.state, p = s.profile, todayK = app.today(), first = addDays(todayK, -6);
+  const s = app.state, p = s.profile, todayK = app.today();
+  // ‹ › в графике листают по 7 дней назад (state.insWeek): 0 — последние 7 дней
+  const last = addDays(todayK, 7 * s.insWeek), first = addDays(last, -6);
   // Скользящие 7 дней, а не календарная неделя: в понедельник экран не пустеет.
   // Дни до начала дневника приглушены и не входят в статистику
   const since = p.since ? p.since.slice(0, 10) : '';
-  const start = since > first && since <= todayK ? since : first;
+  const start = since > first && since <= last ? since : first;
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(first, i));
-  const pastDays = days.filter((k) => k >= start && k <= todayK).length;
+  const pastDays = days.filter((k) => k >= start && k <= last).length;
   const typeCount = {};
   let stools = 0, normal = 0, symptomDays = 0, fiberSum = 0, meals = 0, idxSum = 0, idxDays = 0, dataDays = 0;
 
@@ -33,8 +36,8 @@ export function insightsView(app) {
       value: sc ? sc.idx : '',
       // высота столбика: 30 % → пусто, 100 % → полный; сегодня — лаймовый
       pct: sc ? Math.max(BAR_MIN_PCT, Math.round((sc.idx - 30) / 70 * 100)) : 0,
-      fillCls: 'gbar-fill' + (k === todayK ? ' today' : ''),
-      dayCls: 'gbar-day' + (k === todayK ? ' today' : ''),
+      fillCls: 'gbar-fill' + (k === last ? ' today' : ''),
+      dayCls: 'gbar-day' + (k === last ? ' today' : ''),
       title: d.getDate() + ' ' + MONTHS_GEN[d.getMonth()] + (sc ? ': ' + sc.idx + '%' : ': нет данных')
     };
   });
@@ -46,8 +49,14 @@ export function insightsView(app) {
     .sort((a, b) => typeCount[b] - typeCount[a] || Math.abs(a - 4) - Math.abs(b - 4))[0] || null;
   const cdToday = cycleDay(p, todayK, todayK);
 
+  const canPrev = s.insWeek > -12 && !(since && first <= since);
   return {
     weekLabel: weekLabel(first),
+    insPrev: () => app.shiftInsightsWeek(-1),
+    insNext: () => app.shiftInsightsWeek(1),
+    insPrevCls: 'ins-arrow' + (canPrev ? '' : ' off'),
+    insNextCls: 'ins-arrow' + (s.insWeek < 0 ? '' : ' off'),
+    ...friendsInsightsView(app),
     avg: avg == null ? '—' : avg,
     hasAvg: avg != null,
     avgTone: 'dot lg ' + toneOf(avg),

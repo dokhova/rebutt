@@ -1,0 +1,44 @@
+<!-- Модалки трекинга с друзьями: «?» — как это работает, «Позвать» — ссылка, карточка друга. Значения: friendsModalView в src/views/friends.js -->
+<div class="home-prompt-backdrop fade-in" onClick="{{closeFriends}}"></div>
+<section class="home-prompt fr-modal slide-up" role="dialog" aria-modal="true" aria-label="Друзья">
+  <button class="icon-btn home-prompt-close" onClick="{{closeFriends}}" aria-label="Закрыть">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+  </button>
+
+  <sc-if value="{{frm.info}}">
+    <h2 class="home-prompt-title">Как это работает</h2>
+    <ul class="fr-info">
+      <li><span class="fr-info-ic"><span class="fr-ring sm" style="background: conic-gradient(var(--fr-ring) 0 70%, var(--fr-track) 70% 100%)"><span class="fr-av-in lav">М</span></span></span><span>Заполнение кружка — комфорт кишечника за 7 дней</span></li>
+      <li><span class="fr-info-ic"><span class="fr-ring sm" style="background: var(--fr-ring)"><span class="fr-av-in lav">М</span></span><span class="fr-check"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></span><span>Галочка — сегодня есть отметка: стул, еда или жидкость</span></li>
+      <li><span class="fr-info-ic"><span class="fr-info-num">4</span></span><span>«Дни подряд» — дни, когда отметились все. Новичок в первый день серию не обрывает</span></li>
+      <li><span class="fr-info-ic"><span class="fr-info-num"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span></span><span>Что именно ты записал, друзья не видят</span></li>
+    </ul>
+    <button class="btn" onClick="{{closeFriends}}">Понятно</button>
+  </sc-if>
+
+  <sc-if value="{{frm.invite}}">
+    <div class="home-prompt-text">
+      <h2 class="home-prompt-title">Трекайте вместе</h2>
+      <p class="home-prompt-sub">Отмечайтесь каждый день — серия растёт, когда отметились все. Друзья видят только отметку и комфорт кишечника в %. Ты и до 4 друзей.</p>
+    </div>
+    <div class="fr-link"><span class="fr-link-text">{{inv.link}}</span><sc-if value="{{inv.ready}}"><button class="fr-copy" onClick="{{inv.copy}}">Копировать</button></sc-if></div>
+    <button class="{{inv.shareCls}}" onClick="{{inv.share}}">Отправить в Telegram</button>
+  </sc-if>
+
+  <sc-if value="{{frm.member}}">
+    <div class="fr-mem">
+      <span class="fr-ring lg" style="{{mem.bigRing}}"><span class="{{mem.cls}}">{{mem.letter}}</span></span>
+      <div class="fr-mem-name">{{mem.title}}</div>
+      <div class="fr-mem-status">{{mem.status}}</div>
+    </div>
+    <div class="fr-stats">
+      <div class="fr-stat"><span class="fr-stat-val num">{{mem.comfort}}</span><span class="fr-stat-label">комфорт кишечника</span></div>
+      <div class="fr-stat"><span class="fr-stat-val num">{{mem.streak}}</span><span class="fr-stat-label">вместе подряд</span></div>
+    </div>
+    <sc-if value="{{mem.canRemind}}"><button class="btn" onClick="{{mem.remind}}">Напомнить</button></sc-if>
+    <div class="fr-remove">
+      <button class="fr-remove-btn" onClick="{{mem.remove}}">{{mem.removeText}}</button>
+      <span class="fr-remove-note">{{mem.note}}</span>
+    </div>
+  </sc-if>
+</section>

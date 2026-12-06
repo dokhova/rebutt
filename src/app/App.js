@@ -5,18 +5,20 @@
 import { Component } from '../core/runtime.js';
 import { installSheetDrag, animateSheetClose } from '../core/sheet-drag.js';
 import { newId } from '../core/id.js';
-import { APP_NAME, SUPPORT_URL, LEGAL_DOCS, LEGAL_VERSION, IS_DEMO } from '../config.js';
+import { APP_NAME, SUPPORT_URL, LEGAL_DOCS, LEGAL_VERSION, IS_DEMO, BOT_USERNAME } from '../config.js';
 import { keyOf, addDays, nowHM, dayMonth } from '../domain/dates.js';
 import { AGE_MIN, AGE_MAX, CYCLE_LEN_MIN, CYCLE_LEN_MAX, EXAMPLE_MEALS, SYMPTOM_OK } from '../domain/catalog.js';
-import { gutScore, emptyDay, hasData } from '../domain/score.js';
+import { gutScore, emptyDay, hasData, weekComfort } from '../domain/score.js';
+import { daysFromLog, inviteCodeFrom, firstName, namesList, STREAK_HORIZON } from '../domain/friends.js';
 import { blankProfile, profileTraits, onboardingFlow, parseBodyInput, validHeight, validWeight } from '../domain/profile.js';
 import { buildAiContext, foodContext, aiContextHash } from '../domain/ai-context.js';
 import { normalizeMeal } from '../domain/meal.js';
 import { splitSentences } from '../domain/text.js';
-import { DEMO_TODAY, demoLog, demoProfile, DEMO_ANSWERS, DEMO_ANSWER_DEFAULT } from '../domain/demo.js';
+import { DEMO_TODAY, demoLog, demoProfile, demoFriends, DEMO_ANSWERS, DEMO_ANSWER_DEFAULT } from '../domain/demo.js';
 import * as store from '../services/store.js';
 import { track, flush, identifyUser, setPersonProps, setScreen, resetAnalytics } from '../services/analytics.js';
 import { analyzeFood, askAI, getInsights, generateMealImage } from '../services/ai.js';
+import * as friendsApi from '../services/friends.js';
 import { compressImage, photoForStorage } from '../services/image.js';
 import { putPhoto, deletePhoto, getPhotos, withPhotos, mealIds } from '../services/photos.js';
 import { readDraft, writeDraft, readDraftPhoto, writeDraftPhoto } from '../services/draft.js';
@@ -34,6 +36,10 @@ const LS_INSIGHTS = 'gt_insights';
 /** Версия формата совета ИИ: при смене промпта старый кэш за день пересчитывается */
 const INSIGHTS_V = 4; // 3 — два персональных совета tips для главной; 4 — короткие советы без цифр
 const LS_HOME_PROMPT = 'gt_home_prompt';
+/** Код приглашения, по которому уже входили: повторный запуск по той же ссылке не возвращает в группу, из которой вышли */
+const LS_FRIEND_JOIN = 'gt_friend_join';
+/** Как часто обновлять друзей с сервера, пока приложение открыто */
+const FRIENDS_REFRESH_MS = 60000;
 const TOAST_MS = 3500;
 const EXAMPLE_SCAN_MS = 1600;
 const PROFILE_SAVE_DELAY_MS = 700;
@@ -113,7 +119,8 @@ export default class App extends Component {
       log = demoLog();
       const raw = location.hash.slice(1);
       const hash = raw === 'home' || raw === 'a2hs' ? 'today' : raw;
-      if (['today', 'add', 'insights', 'profile'].includes(hash)) { screen = hash === 'add' ? 'today' : hash; profile = demoProfile(); }
+      const target = hash === 'solo' ? 'today' : hash;
+      if (['today', 'add', 'insights', 'profile'].includes(target)) { screen = target === 'add' ? 'today' : target; profile = demoProfile(); }
     } else {
       const local = store.loadLocal();
       if (local && local.profile) {
@@ -164,7 +171,13 @@ export default class App extends Component {
       askText: '',
       insights: readInsightsCache(), insightsLoading: false,
       toast: '',
-      exampleN: 0
+      exampleN: 0,
+      // трекинг с друзьями (views/friends.js): null — ещё не загружали; { group: null | { code }, me, members }
+      friends: IS_DEMO ? (location.hash === '#solo' ? { group: null, me: 'me', members: [] } : demoFriends(DEMO_TODAY, addDays)) : null,
+      friendsModal: null,   // null | { kind: 'info' } | { kind: 'invite', code } | { kind: 'member', id }
+      friendsConfirm: false, // в карточке друга нажали «Убрать» / «Выйти» один раз — ждём подтверждения
+      friendsWeek: 0,       // неделя в блоке друзей в Инсайтах: 0 — текущая, -1 — прошлая…
+      insWeek: 0            // неделя графика в Инсайтах: 0 — последние 7 дней, -1 — 7 дней до них…
     };
     this.onboardingStartedAt = Date.now();
     this.draftRestored = !!draft;
@@ -227,6 +240,7 @@ export default class App extends Component {
     this.hydratePhotos();
     const p = patch.profile || s.profile;
     if (p.onboardedAt) setPersonProps(profileTraits(p));
+    this.maybeJoinFromLink();
   }
 
   /** Фото блюд с устройства (IndexedDB) — в записи; на сервере они тоже есть, но так быстрее и работает без сети */
@@ -255,7 +269,7 @@ export default class App extends Component {
       // запись, блюдо и жидкость правятся в модалке поверх экрана — экран под ней не прокручиваем
       if (overlay(s)) this.onScreenShown();
       else { syncBackButton(this.canGoBack(), this.handleBack); setScreen(SCREEN_EVENT_NAME[s.screen]); }
-    } else if (prev.assistant !== s.assistant || prev.addSheet !== s.addSheet || prev.info !== s.info || prev.homePrompt !== s.homePrompt) {
+    } else if (prev.assistant !== s.assistant || prev.addSheet !== s.addSheet || prev.info !== s.info || prev.homePrompt !== s.homePrompt || !!prev.friendsModal !== !!s.friendsModal) {
       // панель ИИ и шторка «+» открываются поверх — экран под ними не прокручиваем
       syncBackButton(this.canGoBack(), this.handleBack);
       if (s.assistant) setScreen('assistant');
@@ -321,7 +335,7 @@ export default class App extends Component {
     }
     setScreen(SCREEN_EVENT_NAME[s.screen]);
     track('screen_viewed', { screen_name: SCREEN_EVENT_NAME[s.screen] });
-    if (s.screen === 'today' || s.screen === 'insights') this.refreshInsights();
+    if (s.screen === 'today' || s.screen === 'insights') { this.refreshInsights(); this.loadFriends(); }
     if (s.screen === 'today') this.maybeShowHomePrompt();
   }
 
@@ -414,14 +428,15 @@ export default class App extends Component {
   /** Есть ли куда вернуться: документ, профиль, не первый шаг онбординга */
   canGoBack() {
     const s = this.state;
-    if (s.homePrompt || s.info || s.legal || s.mealEdit || s.entryEdit || s.waterEdit || s.assistant || s.addSheet || s.screen === 'profile') return true;
+    if (s.friendsModal || s.homePrompt || s.info || s.legal || s.mealEdit || s.entryEdit || s.waterEdit || s.assistant || s.addSheet || s.screen === 'profile') return true;
     return s.screen === 'onboarding' && this.onboardingFlow().indexOf(s.onbStep) > 0;
   }
 
   /** «Назад» — и кнопка в интерфейсе, и нативная кнопка Telegram */
   back() {
     const s = this.state;
-    if (s.homePrompt) this.dismissHomePrompt('back');
+    if (s.friendsModal) this.closeFriendsModal();
+    else if (s.homePrompt) this.dismissHomePrompt('back');
     else if (s.info) this.closeInfo();
     else if (s.addSheet) this.closeAddSheet();
     else if (s.assistant) this.closeAssistant();
@@ -520,6 +535,8 @@ export default class App extends Component {
     requestBotWriteAccess().then((allowed) => {
       if (allowed != null) track('bot_write_access', { allowed });
     });
+    // пришли по приглашению друга — входим в группу сразу после онбординга
+    this.maybeJoinFromLink();
   }
 
   // ================= профиль =================
@@ -648,6 +665,8 @@ export default class App extends Component {
     }
     track('data_deleted');
     await flush();
+    // из группы друзей выходим до удаления: после выхода из аккаунта сервер нас уже не узнает
+    if (!IS_DEMO && supabase && this.state.friends && this.state.friends.group) await friendsApi.leaveFriends(this.today()).catch(() => null);
     const ok = IS_DEMO ? true : await store.wipeAll();
     resetAnalytics();
     if (!IS_DEMO) await signOut();
@@ -655,7 +674,7 @@ export default class App extends Component {
     this.draftPhotoPending = false;
     this.setState({
       screen: 'onboarding', onbStep: 'consent', consent: false, legal: null, assistant: false, mealEdit: null, entryEdit: null, waterEdit: null, chat: [],
-      profile: blankProfile(), log: {}, form: blankForm(), insights: null
+      profile: blankProfile(), log: {}, form: blankForm(), insights: null, friends: null, friendsModal: null
     });
     this.showToast(ok ? 'Данные удалены' : 'Удалено на устройстве, сервер не ответил');
   }
@@ -712,7 +731,7 @@ export default class App extends Component {
     if (status === 'unsupported') return;
     // пока ждали ответа, человек мог уйти с «Сегодня» или открыть что-то поверх — тогда не мешаем
     const t = this.state;
-    if (t.screen !== 'today' || t.booting || t.addSheet || t.assistant || t.info || t.legal || t.mealEdit || t.entryEdit || t.waterEdit) return;
+    if (t.screen !== 'today' || t.booting || t.friendsModal || t.addSheet || t.assistant || t.info || t.legal || t.mealEdit || t.entryEdit || t.waterEdit) return;
     const platform = homeScreenPlatform();
     this.setState({ homePrompt: platform });
     track('home_prompt_shown', { os: platform, status });
@@ -1250,6 +1269,171 @@ export default class App extends Component {
     if (isFirstEntry) track('first_entry_saved', props);
     if (f.period === 'yes') this.maybeRestartCycle(k);
     flush();
+  }
+
+  // ================= друзья =================
+  // Блок на главной и в Инсайтах — views/friends.js, логика серии — domain/friends.js, сервер — api/friends.js
+
+  friendsEnabled() { return IS_DEMO || !!supabase; }
+
+  /** Мои дни { m, c } — из записей на устройстве: после «Сохранить» кружок обновляется сразу, без сервера */
+  myFriendDays() {
+    const todayK = this.today();
+    return daysFromLog(this.state.log, addDays(todayK, -STREAK_HORIZON - 7), todayK, { hasData, weekComfort, addDays });
+  }
+
+  /** Участники группы; мои дни — с устройства */
+  friendsMembers() {
+    const f = this.state.friends;
+    if (!f || !f.group) return [];
+    const mine = this.myFriendDays();
+    return f.members.map((m) => (m.me ? { ...m, days: mine } : m));
+  }
+
+  async loadFriends(force = false) {
+    if (IS_DEMO || !supabase || !this.state.profile.onboardedAt) return;
+    if (!force && this.friendsAt && Date.now() - this.friendsAt < FRIENDS_REFRESH_MS) return;
+    this.friendsAt = Date.now();
+    try {
+      this.setState({ friends: await friendsApi.loadFriends(this.today()) });
+    } catch (e) {
+      console.warn('[friends]', e.message);
+      if (!this.state.friends) this.setState({ friends: { group: null, me: '', members: [] } });
+    }
+  }
+
+  /** Открыли по ссылке t.me/<бот>?startapp=f_<код> — входим в группу друга (после онбординга) */
+  async maybeJoinFromLink() {
+    const code = inviteCodeFrom(telegramStartParam());
+    let used = '';
+    try { used = localStorage.getItem(LS_FRIEND_JOIN) || ''; } catch (_) { /* приватный режим */ }
+    if (!code || code === used || IS_DEMO || !supabase || !this.state.profile.onboardedAt || this.joining) { this.loadFriends(); return; }
+    this.joining = true;
+    try {
+      const data = await friendsApi.joinFriends(this.today(), code);
+      try { localStorage.setItem(LS_FRIEND_JOIN, code); } catch (_) { /* приватный режим */ }
+      this.friendsAt = Date.now();
+      this.setState({ friends: data });
+      const others = data.members.filter((m) => !m.me).map((m) => firstName(m.name));
+      track('friends_joined', { members: data.members.length });
+      if (others.length) this.showToast('Теперь ты трекаешь вместе с ' + namesList(others));
+    } catch (e) {
+      track('friends_join_failed', { reason: String(e.message || '').slice(0, 80) });
+      this.showToast(e.message || 'Не получилось войти по приглашению');
+      this.loadFriends(true);
+    } finally {
+      this.joining = false;
+    }
+  }
+
+  async inviteFriends(source) {
+    const f = this.state.friends;
+    track('friends_invite_clicked', { source, members: f && f.members ? f.members.length : 0 });
+    if (IS_DEMO) { this.setState({ friendsModal: { kind: 'invite', code: 'DEMO42' } }); return; }
+    const known = f && f.group && f.group.code;
+    this.setState({ friendsModal: { kind: 'invite', code: known || '' } });
+    if (known) return;
+    try {
+      const { code } = await friendsApi.inviteCode(this.today());
+      const md = this.state.friendsModal;
+      if (md && md.kind === 'invite') this.setState({ friendsModal: { ...md, code } });
+      this.loadFriends(true);
+    } catch (e) {
+      this.setState({ friendsModal: null });
+      this.showToast('Не получилось создать ссылку. Попробуйте ещё раз');
+    }
+  }
+
+  inviteUrl() {
+    const md = this.state.friendsModal;
+    return md && md.code ? friendsApi.inviteLink(md.code) : '';
+  }
+
+  /** «Отправить в Telegram» — стандартное окно «Поделиться» */
+  shareInvite() {
+    const link = this.inviteUrl();
+    if (!link) return;
+    const text = 'Давай трекать кишечник вместе в rebutt: каждый день отмечаемся, видно только отметку и комфорт в %';
+    const url = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text);
+    track('friends_invite_shared', { via: 'telegram' });
+    if (isTelegram()) openTelegramLink(url, null, true);
+    else window.open(url, '_blank', 'noopener');
+  }
+
+  copyInvite() {
+    const link = this.inviteUrl();
+    if (!link) return;
+    track('friends_invite_shared', { via: 'copy' });
+    const done = () => this.showToast('Ссылка скопирована');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, () => this.showToast(link));
+    else this.showToast(link);
+  }
+
+  openFriend(id, source) {
+    const m = this.friendsMembers().find((x) => x.id === id);
+    if (!m) return;
+    this.setState({ friendsModal: { kind: 'member', id }, friendsConfirm: false });
+    track('friends_member_opened', { source, is_me: !!m.me });
+  }
+
+  openFriendsInfo(source) {
+    this.setState({ friendsModal: { kind: 'info' } });
+    track('friends_info_opened', { source });
+  }
+
+  closeFriendsModal() { this.setState({ friendsModal: null, friendsConfirm: false }); }
+
+  async remindFriends(ids, source) {
+    if (!ids || !ids.length) return;
+    track('friends_remind_clicked', { source, count: ids.length });
+    if (IS_DEMO) { this.showToast('Напомнили — бот написал в Telegram'); return; }
+    try {
+      const r = await friendsApi.remindFriends(this.today(), ids);
+      this.showToast(r.sent ? 'Напомнили — бот написал в Telegram' : r.already ? 'Сегодня уже напоминали' : 'Бот пока не может написать — пусть друг откроет @' + BOT_USERNAME);
+    } catch (e) {
+      this.showToast('Не получилось напомнить. Попробуйте ещё раз');
+    }
+  }
+
+  /** Убрать друга — со второго нажатия (первое просит подтвердить) */
+  async removeFriendFromGroup(id) {
+    if (!this.state.friendsConfirm) { this.setState({ friendsConfirm: true }); return; }
+    track('friends_removed');
+    this.closeFriendsModal();
+    if (IS_DEMO) {
+      const f = this.state.friends;
+      this.setState({ friends: { ...f, members: f.members.filter((m) => m.id !== id) } });
+      return;
+    }
+    try { this.setState({ friends: await friendsApi.removeFriend(this.today(), id) }); this.showToast('Убрали из трекинга'); }
+    catch (e) { this.showToast('Не получилось убрать. Попробуйте ещё раз'); }
+  }
+
+  async leaveFriends() {
+    if (!this.state.friendsConfirm) { this.setState({ friendsConfirm: true }); return; }
+    track('friends_left');
+    this.closeFriendsModal();
+    if (IS_DEMO) { this.setState({ friends: { group: null, me: 'me', members: [] } }); return; }
+    try { this.setState({ friends: await friendsApi.leaveFriends(this.today()) }); this.showToast('Вы вышли из группы'); }
+    catch (e) { this.showToast('Не получилось выйти. Попробуйте ещё раз'); }
+  }
+
+  /** ‹ › в блоке друзей в Инсайтах: до 8 недель назад */
+  shiftFriendsWeek(delta) {
+    const w = this.state.friendsWeek + delta;
+    if (w > 0 || w < -8) return;
+    this.setState({ friendsWeek: w });
+    track('friends_week_switched', { offset: w });
+  }
+
+  /** ‹ › в графике Инсайтов: по 7 дней, до 12 недель назад и не раньше начала дневника */
+  shiftInsightsWeek(delta) {
+    const w = this.state.insWeek + delta;
+    if (w > 0 || w < -12) return;
+    const since = (this.state.profile.since || '').slice(0, 10);
+    if (delta < 0 && since && addDays(this.today(), 7 * w) < since) return;
+    this.setState({ insWeek: w });
+    track('insights_week_switched', { offset: w });
   }
 
   // ================= ИИ =================

@@ -76,6 +76,7 @@ npx vercel dev               # фронт + /api на http://localhost:3000
 | Кнопки «Стакан / Чашка / Бутылка» | `src/domain/catalog.js` → `WATER_STEPS` |
 | Что ИИ знает о пользователе | `src/domain/ai-context.js` |
 | Подсказки «Что может помочь» на главной | `src/domain/suggestions.js` |
+| Друзья: правила серии, максимум людей | `src/domain/friends.js`; бот для ссылок — `src/config.js` → `BOT_USERNAME` |
 | Цвета, шрифты (обе темы) | `src/styles/tokens.css`: `:root` — светлая, `[data-theme="dark"]` — тёмная. Шрифты Manrope / Onest / Doto — свои файлы из пакетов @fontsource, подключены в `src/main.js` |
 | Тема по умолчанию, цвета шапки Telegram | `src/services/theme.js` (`DEFAULT_THEME`, `CHROME`) |
 | Стеклянные карточки на главной | `src/styles/screens.css` → `.gcard`, `.g-violet` / `.g-lav` / `.g-moss` / `.g-deep` / `.g-sage` |
