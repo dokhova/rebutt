@@ -18,9 +18,62 @@ export function initTelegram() {
   // отступ под них — --safe-top (tokens.css, переменные --tg-*-safe-area-inset-* ставит сам Telegram).
   // На компьютере полный экран неудобен — там обычное окно.
   if (app.isVersionAtLeast('8.0') && typeof app.requestFullscreen === 'function' && /^(ios|android)/.test(app.platform || '')) {
-    try { app.requestFullscreen(); } catch (_) { /* клиент не поддерживает — остаёмся в обычном режиме */ }
+    ensureFullscreen(app);
   }
   // цвета шапки и фона Telegram ставит services/theme.js (applyTheme) — под выбранную тему
+}
+
+const FULLSCREEN_RETRY_MS = [300, 1000, 2500];
+const FULLSCREEN_MAX_TRIES = 6;
+
+/**
+ * На iOS запрос полного экрана сразу при загрузке Telegram иногда пропускает (окно ещё выезжает шторкой) —
+ * тогда приложение остаётся в компактном виде. Повторяем: через паузы, когда Telegram меняет окно
+ * (viewportChanged), при возврате в приложение (activated) и на первом касании. Как только экран полный
+ * или клиент ответил UNSUPPORTED — перестаём.
+ */
+function ensureFullscreen(app) {
+  let tries = 0;
+  let stopped = false;
+  const timers = [];
+  const isFull = () => !!app.isFullscreen;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    timers.forEach(clearTimeout);
+    if (typeof document !== 'undefined') document.removeEventListener('pointerdown', attempt, true);
+    if (typeof app.offEvent === 'function') {
+      app.offEvent('viewportChanged', onViewport);
+      app.offEvent('activated', attempt);
+      app.offEvent('fullscreenChanged', onChanged);
+      app.offEvent('fullscreenFailed', onFailed);
+    }
+  };
+  function attempt() {
+    if (stopped) return;
+    if (isFull() || tries >= FULLSCREEN_MAX_TRIES) { stop(); return; }
+    tries++;
+    try {
+      if (!app.isExpanded) app.expand();
+      app.requestFullscreen();
+    } catch (_) { stop(); }
+  }
+  function onViewport(e) { if (!e || e.isStateStable !== false) attempt(); }
+  function onChanged() { if (isFull()) stop(); }
+  function onFailed(e) {
+    // уже полный — ок; не поддерживается — дальше не пробуем; иначе ждём следующего повтора
+    if (e && (e.error === 'ALREADY_FULLSCREEN' || e.error === 'UNSUPPORTED')) stop();
+  }
+
+  if (typeof app.onEvent === 'function') {
+    app.onEvent('viewportChanged', onViewport);
+    app.onEvent('activated', attempt);
+    app.onEvent('fullscreenChanged', onChanged);
+    app.onEvent('fullscreenFailed', onFailed);
+  }
+  if (typeof document !== 'undefined') document.addEventListener('pointerdown', attempt, true);
+  attempt();
+  FULLSCREEN_RETRY_MS.forEach((ms) => timers.push(setTimeout(attempt, ms)));
 }
 
 /** Шапка Telegram — цвет верха фона (--bg-top), фон под приложением — низ (--bg): под меню и при перетягивании */
