@@ -49,3 +49,39 @@ test('Telegram integration keeps browser behavior and restricts user properties'
     else globalThis.location = originalLocation;
   }
 });
+
+test('iOS: повторяем запрос полного экрана, пока Telegram его не примет', async () => {
+  const original = globalThis.Telegram;
+  const handlers = {};
+  const calls = [];
+  let requests = 0;
+  const app = {
+    platform: 'ios', initData: 'signed-data', isExpanded: false, isFullscreen: false,
+    isVersionAtLeast: () => true,
+    ready() {}, disableVerticalSwipes() {},
+    expand() { calls.push('expand'); },
+    requestFullscreen() {
+      calls.push('fullscreen');
+      // первый запрос iOS «пропускает», второй принимает
+      if (++requests === 2) {
+        app.isExpanded = true; app.isFullscreen = true;
+        handlers.fullscreenChanged?.();
+      }
+    },
+    onEvent(name, fn) { handlers[name] = fn; },
+    offEvent(name) { delete handlers[name]; }
+  };
+  try {
+    globalThis.Telegram = { WebApp: app };
+    initTelegram();
+    assert.deepEqual(calls.splice(0), ['expand', 'expand', 'fullscreen']);
+    handlers.viewportChanged({ isStateStable: true });
+    assert.deepEqual(calls.splice(0), ['expand', 'fullscreen']);
+    assert.equal(handlers.viewportChanged, undefined, 'после успеха подписки сняты');
+    await new Promise((r) => setTimeout(r, 2700));
+    assert.deepEqual(calls, [], 'отложенные повторы отменены');
+  } finally {
+    if (original === undefined) delete globalThis.Telegram;
+    else globalThis.Telegram = original;
+  }
+});
