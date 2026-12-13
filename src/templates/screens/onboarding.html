@@ -18,26 +18,23 @@
   </div>
 </sc-if>
 
-<!-- Шаг: о себе -->
+<!-- Шаг: о себе. Ввод как в Aviasales: подпись внутри поля уезжает наверх, пример — серым в пустом поле;
+     пол → курсор в «Имя»; «Готово» у имени закрывает клавиатуру (под ним барабан возраста); 3 цифры роста → «Вес». -->
 <sc-if value="{{step.about}}">
   <div class="onb-step fade-in">
     <div class="page-head">
       <h1 class="title">Давайте знакомиться</h1>
-      <div class="subtitle">Это займёт около минуты</div>
     </div>
     <div class="onb-gut">
     <div class="hero-gut" aria-hidden="true"></div>
     <div class="gcard g-lav gblock onb-block fields">
-      <div class="field">
-        <label class="caption" for="onbName">Имя</label>
-        <input id="onbName" class="field-input" type="text" autocapitalize="words" autocomplete="given-name" placeholder="Как к вам обращаться" value="{{name}}" onChange="{{setName}}">
+      <div class="gsegs">
+        <button class="{{sexF}}" onClick="{{pickF}}">Женский</button>
+        <button class="{{sexM}}" onClick="{{pickM}}">Мужской</button>
       </div>
-      <div class="field">
-        <div class="caption">Пол</div>
-        <div class="gsegs">
-          <button class="{{sexF}}" onClick="{{pickF}}">Женский</button>
-          <button class="{{sexM}}" onClick="{{pickM}}">Мужской</button>
-        </div>
+      <div class="ffield">
+        <input id="onbName" ref="{{inputs.name}}" type="text" autocapitalize="words" autocomplete="given-name" enterkeyhint="done" placeholder="Алиса" value="{{name}}" onChange="{{setName}}" onKeyDown="{{keys.name}}">
+        <label for="onbName">Имя</label>
       </div>
       <div class="field">
         <div class="field-head"><div class="caption">Возраст</div><span class="caption">{{ageLabel}}</span></div>
@@ -48,14 +45,17 @@
           </div>
         </div>
       </div>
-      <div class="field">
-        <div class="field-head"><div class="caption">Рост и вес</div><span class="hint">по желанию</span></div>
-        <div class="body-fields">
-          <label class="body-field"><input class="{{body.heightCls}}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="—" value="{{body.height}}" onChange="{{body.setHeight}}" aria-label="Рост, см"><span class="body-unit">см</span></label>
-          <label class="body-field"><input class="{{body.weightCls}}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="—" value="{{body.weight}}" onChange="{{body.setWeight}}" aria-label="Вес, кг"><span class="body-unit">кг</span></label>
+      <div class="body-fields">
+        <div class="{{bodyFld.h}}">
+          <input id="onbHeight" ref="{{inputs.h}}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="next" placeholder="168" value="{{body.height}}" onInput="{{bodyInput.h}}" onKeyDown="{{keys.h}}">
+          <label for="onbHeight">Рост, см</label>
         </div>
-        <sc-if value="{{body.error}}"><div class="hint body-error">{{body.error}}</div></sc-if>
+        <div class="{{bodyFld.w}}">
+          <input id="onbWeight" ref="{{inputs.w}}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="done" placeholder="57" value="{{body.weight}}" onInput="{{bodyInput.w}}" onKeyDown="{{keys.w}}">
+          <label for="onbWeight">Вес, кг</label>
+        </div>
       </div>
+      <sc-if value="{{bodyError}}"><div class="hint body-error onb-error">{{bodyError}}</div></sc-if>
     </div>
     </div>
   </div>
