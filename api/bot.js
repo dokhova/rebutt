@@ -64,6 +64,14 @@ const sameString = (a, b) => {
 /** Адрес мини-аппа для кнопки «Старт». MINIAPP_URL — если приложение открывают с другого адреса,
  *  например с *.vercel.app (свой домен на Vercel из России часто не грузится без VPN). Иначе — домен этой функции. */
 const miniAppUrl = (req) => (process.env.MINIAPP_URL || origin(req)).replace(/\/+$/, '') + '/';
+/**
+ * «Старт» ведёт по прямой ссылке t.me/<бот>?startapp — так Telegram открывает главное мини-приложение сразу
+ * на всю высоту. Кнопка web_app внутри сообщения открывает его шторкой на полэкрана (на iOS — не всегда раскрывается).
+ */
+const BOT_USERNAME = process.env.BOT_USERNAME || 'Rebutt_bot';
+const startButton = (req) => (BOT_USERNAME
+  ? { text: START_BUTTON, url: 'https://t.me/' + BOT_USERNAME + '?startapp=bot_start' }
+  : { text: START_BUTTON, web_app: { url: miniAppUrl(req) } });
 
 /** https://www.rebutt.app — адрес, на котором открыли функцию */
 function origin(req) {
@@ -118,7 +126,7 @@ export default async function handler(req, res) {
   try {
     if (msg && msg.chat && /^\/start(\s|@|$)/.test(text)) {
       const app = origin(req);
-      const keyboard = { inline_keyboard: [[{ text: START_BUTTON, web_app: { url: miniAppUrl(req) } }]] };
+      const keyboard = { inline_keyboard: [[startButton(req)]] };
       const message = { chat_id: msg.chat.id, caption: WELCOME, parse_mode: 'HTML', reply_markup: keyboard };
       const videoFields = { ...message, width: 1280, height: 720, duration: 12 };
       const startedAt = Date.now();

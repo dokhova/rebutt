@@ -11,7 +11,7 @@ import { mealCard } from './meal-card.js';
 import { dayMonth, addDays, parseKey, WEEKDAYS_FULL } from '../domain/dates.js';
 import { gutScore } from '../domain/score.js';
 import { cycleDay, periodLen } from '../domain/cycle.js';
-import { dayStrip, scrollStripToEnd, STRIP_DAYS } from './cycle-form.js';
+import { dayStrip, stripRef, STRIP_DAYS } from './cycle-form.js';
 import { noCyclePhases } from '../domain/profile.js';
 import { draftSections } from '../domain/draft.js';
 import { isAndroid } from '../services/telegram.js';
@@ -131,6 +131,6 @@ function cycleRow(app, p, todayK) {
     pencilCls: 'pencil-btn' + (open ? ' on' : ''),
     toggle: () => app.toggleCycleEdit(),
     days: open ? dayStrip(todayK, ago, (a) => app.pickPeriodStartFromEntry(a)) : [],
-    daysRef: scrollStripToEnd
+    daysRef: stripRef('add')
   };
 }

@@ -50,36 +50,31 @@ test('Telegram integration keeps browser behavior and restricts user properties'
   }
 });
 
-test('iOS: повторяем запрос полного экрана, пока Telegram его не примет', async () => {
+test('iOS: полный экран — запрос при запуске и два повтора, без реакции на клавиатуру и касания', async () => {
   const original = globalThis.Telegram;
   const handlers = {};
-  const calls = [];
   let requests = 0;
   const app = {
-    platform: 'ios', initData: 'signed-data', isExpanded: false, isFullscreen: false,
+    platform: 'ios', version: '9.1', initData: 'signed-data', isExpanded: true, isFullscreen: false,
     isVersionAtLeast: () => true,
-    ready() {}, disableVerticalSwipes() {},
-    expand() { calls.push('expand'); },
-    requestFullscreen() {
-      calls.push('fullscreen');
-      // первый запрос iOS «пропускает», второй принимает
-      if (++requests === 2) {
-        app.isExpanded = true; app.isFullscreen = true;
-        handlers.fullscreenChanged?.();
-      }
-    },
-    onEvent(name, fn) { handlers[name] = fn; },
-    offEvent(name) { delete handlers[name]; }
+    ready() {}, disableVerticalSwipes() {}, expand() {},
+    requestFullscreen() { requests++; },
+    onEvent(name, fn) { handlers[name] = fn; }
   };
   try {
     globalThis.Telegram = { WebApp: app };
-    initTelegram();
-    assert.deepEqual(calls.splice(0), ['expand', 'expand', 'fullscreen']);
-    handlers.viewportChanged({ isStateStable: true });
-    assert.deepEqual(calls.splice(0), ['expand', 'fullscreen']);
-    assert.equal(handlers.viewportChanged, undefined, 'после успеха подписки сняты');
-    await new Promise((r) => setTimeout(r, 2700));
-    assert.deepEqual(calls, [], 'отложенные повторы отменены');
+    let result = null;
+    initTelegram((r) => { result = r; });
+    assert.equal(requests, 1, 'сразу при запуске');
+    assert.equal(handlers.viewportChanged, undefined, 'клавиатура меняет окно — на это не подписываемся');
+    await new Promise((r) => setTimeout(r, 1400));
+    assert.equal(requests, 3, 'и два повтора в первые секунды');
+    handlers.fullscreenFailed({ error: 'UNSUPPORTED' });
+    await new Promise((r) => setTimeout(r, 2800));
+    assert.equal(requests, 3, 'дальше не повторяем');
+    handlers.activated();
+    assert.equal(requests, 3, 'возврат в приложение позже 4 с — тоже без запроса');
+    assert.deepEqual(result, { platform: 'ios', version: '9.1', fullscreen: false, expanded: true, error: 'UNSUPPORTED' });
   } finally {
     if (original === undefined) delete globalThis.Telegram;
     else globalThis.Telegram = original;

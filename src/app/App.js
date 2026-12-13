@@ -27,6 +27,7 @@ import { exportCSV, openDoctorReport } from '../services/export.js';
 import { isTelegram, openTelegramLink, syncBackButton, telegramUser, hapticSelection, homeScreenPlatform, canAddToHomeScreen, checkHomeScreenStatus, addToHomeScreen, onHomeScreenAdded, telegramStartParam, requestBotWriteAccess, showSettingsButton } from '../services/telegram.js';
 import { homePromptSnoozed } from '../domain/home-prompt.js';
 import { newCycleStartAgo, cycleStarts, learnedLength, CYCLE_LEN_BUCKETS } from '../domain/cycle.js';
+import { clearStripScroll } from '../views/cycle-form.js';
 import { loadLegalHtml, legalIdByHref } from '../services/legal.js';
 import { applyTheme, readTheme, saveTheme } from '../services/theme.js';
 import { supabase, signOut } from '../services/supabase.js';
@@ -38,6 +39,8 @@ const INSIGHTS_V = 4; // 3 — два персональных совета tips
 const LS_HOME_PROMPT = 'gt_home_prompt';
 /** Код приглашения, по которому уже входили: повторный запуск по той же ссылке не возвращает в группу, из которой вышли */
 const LS_FRIEND_JOIN = 'gt_friend_join';
+const LS_FRIENDS = 'gt_friends'; // последнее состояние «с друзьями» — блок на главной показывается сразу, без ожидания сервера
+const readFriendsCache = () => { try { const v = JSON.parse(localStorage.getItem(LS_FRIENDS) || 'null'); return v && Array.isArray(v.members) ? v : null; } catch (_) { return null; } };
 /** Как часто обновлять друзей с сервера, пока приложение открыто */
 const FRIENDS_REFRESH_MS = 60000;
 const TOAST_MS = 3500;
@@ -174,7 +177,7 @@ export default class App extends Component {
       toast: '',
       exampleN: 0,
       // трекинг с друзьями (views/friends.js): null — ещё не загружали; { group: null | { code }, me, members }
-      friends: IS_DEMO ? (location.hash === '#solo' ? { group: null, me: 'me', members: [] } : demoFriends(DEMO_TODAY, addDays)) : null,
+      friends: IS_DEMO ? (location.hash === '#solo' ? { group: null, me: 'me', members: [] } : demoFriends(DEMO_TODAY, addDays)) : readFriendsCache(),
       friendsModal: null,   // null | { kind: 'info' } | { kind: 'invite', code } | { kind: 'member', id }
       friendsConfirm: false, // в карточке друга нажали «Убрать» / «Выйти» один раз — ждём подтверждения
       friendsWeek: 0,       // неделя в блоке друзей в Инсайтах: 0 — текущая, -1 — прошлая…
@@ -651,6 +654,7 @@ export default class App extends Component {
   /** Запись: карандаш у строки цикла — раскрыть/свернуть ленту дней */
   toggleCycleEdit() {
     const open = !this.state.cycleEdit;
+    clearStripScroll('add'); // открыли заново — лента встаёт на выбранный день
     this.setState({ cycleEdit: open });
     if (open) track('cycle_edit_opened', { where: 'add' });
   }
@@ -743,6 +747,7 @@ export default class App extends Component {
     // из группы друзей выходим до удаления: после выхода из аккаунта сервер нас уже не узнает
     if (!IS_DEMO && supabase && this.state.friends && this.state.friends.group) await friendsApi.leaveFriends(this.today()).catch(() => null);
     const ok = IS_DEMO ? true : await store.wipeAll();
+    try { localStorage.removeItem(LS_FRIENDS); } catch (_) { /* приватный режим */ }
     resetAnalytics();
     if (!IS_DEMO) await signOut();
     this.onboardingStartedAt = Date.now();
@@ -1364,7 +1369,9 @@ export default class App extends Component {
     if (!force && this.friendsAt && Date.now() - this.friendsAt < FRIENDS_REFRESH_MS) return;
     this.friendsAt = Date.now();
     try {
-      this.setState({ friends: await friendsApi.loadFriends(this.today()) });
+      const friends = await friendsApi.loadFriends(this.today());
+      this.setState({ friends });
+      try { localStorage.setItem(LS_FRIENDS, JSON.stringify(friends)); } catch (_) { /* приватный режим */ }
     } catch (e) {
       console.warn('[friends]', e.message);
       if (!this.state.friends) this.setState({ friends: { group: null, me: '', members: [] } });
@@ -1400,12 +1407,15 @@ export default class App extends Component {
     track('friends_invite_clicked', { source, members: f && f.members ? f.members.length : 0 });
     if (IS_DEMO) { this.setState({ friendsModal: { kind: 'invite', code: 'DEMO42' } }); return; }
     const known = f && f.group && f.group.code;
-    this.setState({ friendsModal: { kind: 'invite', code: known || '' } });
+    // ссылка показывается сразу: код придумываем на устройстве, сервер регистрирует его в фоне
+    // (если группа уже есть или код занят — вернёт свой, и ссылка в окне обновится)
+    const proposed = known || friendsApi.newInviteCode();
+    this.setState({ friendsModal: { kind: 'invite', code: proposed } });
     if (known) return;
     try {
-      const { code } = await friendsApi.inviteCode(this.today());
+      const { code } = await friendsApi.inviteCode(this.today(), proposed);
       const md = this.state.friendsModal;
-      if (md && md.kind === 'invite') this.setState({ friendsModal: { ...md, code } });
+      if (md && md.kind === 'invite' && code !== md.code) this.setState({ friendsModal: { ...md, code } });
       this.loadFriends(true);
     } catch (e) {
       this.setState({ friendsModal: null });

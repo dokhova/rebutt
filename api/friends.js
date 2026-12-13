@@ -43,8 +43,13 @@ async function tg(method, body) {
 const appUrl = (req) => (process.env.MINIAPP_URL || ('https://' + (req.headers['x-forwarded-host'] || req.headers.host))).replace(/\/+$/, '') + '/';
 
 /** Сообщение от бота с кнопкой, открывающей приложение. Бот может писать только тем, кто нажимал /start или дал разрешение. */
+// кнопка — прямая ссылка t.me/<бот>?startapp: так мини-апп открывается сразу на всю высоту, а не шторкой
+const BOT_USERNAME = process.env.BOT_USERNAME || 'Rebutt_bot';
+const openButton = (req) => (BOT_USERNAME
+  ? { text: 'Открыть rebutt', url: 'https://t.me/' + BOT_USERNAME + '?startapp=bot_friends' }
+  : { text: 'Открыть rebutt', web_app: { url: appUrl(req) } });
 const botMessage = (req, chatId, text) => (chatId
-  ? tg('sendMessage', { chat_id: chatId, text, reply_markup: { inline_keyboard: [[{ text: 'Открыть rebutt', web_app: { url: appUrl(req) } }]] } })
+  ? tg('sendMessage', { chat_id: chatId, text, reply_markup: { inline_keyboard: [[openButton(req)]] } })
   : Promise.resolve({ ok: false }));
 
 /** Пользователь по JWT Supabase (в Telegram его выдаёт /api/auth/telegram) */
@@ -124,14 +129,17 @@ async function state(admin, user, todayK, tz) {
 }
 
 /** Своя группа: есть — её код, нет — создаём, человек становится первым участником */
-async function invite(admin, user) {
+/** Код, предложенный приложением (чтобы ссылка показалась сразу): 6 символов из CODE_ALPHABET */
+const validCode = (c) => typeof c === 'string' && c.length === 6 && [...c].every((ch) => CODE_ALPHABET.includes(ch));
+
+async function invite(admin, user, proposed) {
   const groupId = await membership(admin, user.id);
   if (groupId) {
     const { data } = await admin.from('friend_groups').select('code').eq('id', groupId).maybeSingle();
     if (data) return { code: data.code };
   }
   for (let i = 0; i < 5; i++) {
-    const code = newCode();
+    const code = i === 0 && validCode(proposed) ? proposed : newCode();
     const { data, error } = await admin.from('friend_groups').insert({ code, created_by: user.id }).select('id').single();
     if (error) { if (/duplicate|unique/i.test(error.message)) continue; throw fail(500, error.message); }
     const ins = await admin.from('friend_members').insert({ user_id: user.id, group_id: data.id, name: await myName(admin, user), tg_id: tgIdOf(user) });
@@ -189,7 +197,7 @@ export default async function handler(req, res) {
     let out;
     switch (body.action) {
       case 'state': out = await state(admin, user, todayK, tz); break;
-      case 'invite': out = await invite(admin, user); break;
+      case 'invite': out = await invite(admin, user, body.code); break;
       case 'join': await join(admin, req, user, body.code); out = await state(admin, user, todayK, tz); break;
       case 'remind': out = await remind(admin, req, user, body.ids, todayK); break;
       case 'remove': {

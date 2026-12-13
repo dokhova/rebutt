@@ -17,6 +17,8 @@ function avatar(m, i, todayK, opts = {}) {
     cls: 'fr-av-in ' + (m.me ? 'me' : AV_COLORS[(i - 1 + AV_COLORS.length) % AV_COLORS.length]),
     // заполнение кольца — комфорт кишечника за 7 дней
     ring: 'background: conic-gradient(var(--fr-ring) 0 ' + pct + '%, var(--fr-track) ' + pct + '% 100%)',
+    // число под кружком — тот же комфорт кишечника за 7 дней, что заполняет кольцо
+    pct: t.comfort == null ? '—' : Math.round(t.comfort) + '%',
     done: t.marked,
     z: 'z-index: ' + (10 - i),
     label: (m.me ? 'Я' : firstName(m.name)) + ': ' + (t.comfort == null ? 'комфорт пока не известен' : 'комфорт ' + t.comfort + '%') + (t.marked ? ', сегодня есть отметка' : ', сегодня отметки ещё нет'),
@@ -29,13 +31,15 @@ function members(app) { return app.friendsMembers(); }
 
 export function friendsHomeView(app) {
   const s = app.state, todayK = app.today();
-  const show = app.friendsEnabled() && !!s.profile.onboardedAt && s.friends != null;
+  // показываем сразу: до ответа сервера — из сохранённой копии (App: LS_FRIENDS), без неё — «только я»
+  const show = app.friendsEnabled() && !!s.profile.onboardedAt;
   if (!show) return { fr: { show: false } };
   const ms = members(app);
   const solo = ms.length < 2;
   const open = (id) => app.openFriend(id, 'home');
-  const avs = (ms.length ? ms : [{ id: 'me', name: s.profile.name, me: true, joinedDay: todayK, days: app.myFriendDays() }])
-    .map((m, i) => avatar(m, i, todayK, { open: solo ? null : open }));
+  const people = ms.length ? ms : [{ id: 'me', name: s.profile.name, me: true, joinedDay: todayK, days: app.myFriendDays() }];
+  const avs = people.map((m, i) => avatar(m, i, todayK, { open: solo ? null : open }));
+
   const st = solo ? null : groupStatus(ms, todayK, addDays);
   const streak = solo ? 0 : streakOf(ms, todayK, addDays);
   return {
@@ -45,7 +49,7 @@ export function friendsHomeView(app) {
       avatars: avs,
       canAdd: !solo && ms.length < FRIENDS_MAX + 1,
       title: solo ? 'Трекай с друзьями' : streak ? streakTitle(streak) : 'Начните серию',
-      sub: solo ? 'Видно комфорт и отметки' : st.text,
+      sub: solo ? 'Комфорт за 7 дней' : st.text,
       subCls: 'fr-sub' + (st && st.done ? ' done' : ''),
       canRemind: !!(st && st.waiting.length),
       remindLabel: st && st.waiting.length ? 'Напомнить: ' + st.text : '',

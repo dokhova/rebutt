@@ -52,14 +52,24 @@ export function stoolBlockView(app, target) {
     cdots: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ cls: 'cdot' + (had && n === sel ? ' on' : '') })),
     cprev: () => app.stepBristolType(-1, target),
     cnext: () => app.stepBristolType(1, target),
+    // пока карусель тянут вбок — экран не прокручивается (иначе он чуть ездит вверх-вниз вместе с пальцем)
+    ctrackRef: (el) => {
+      if (!el || el.dataset.touchLock) return;
+      el.dataset.touchLock = '1';
+      el.addEventListener('touchmove', (ev) => { if (drag && drag.moved && ev.cancelable) ev.preventDefault(); }, { passive: false });
+    },
     cdrag: (e) => {
       const track = e.target.closest && e.target.closest('.ctrack');
       if (!track) return;
-      if (e.type === 'pointerdown') { drag = { x: e.clientX, id: e.pointerId, moved: false }; return; }
+      if (e.type === 'pointerdown') { drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; return; }
       if (!drag) return;
       const dx = e.clientX - drag.x;
       if (e.type === 'pointermove') {
-        if (!drag.moved && Math.abs(dx) < DRAG_START_PX) return;
+        if (!drag.moved && Math.abs(dx) < DRAG_START_PX) {
+          // палец пошёл вверх-вниз — это прокрутка экрана, а не карусель
+          if (Math.abs(e.clientY - drag.y) > DRAG_START_PX) drag = null;
+          return;
+        }
         if (!drag.moved) {
           drag.moved = true;
           track.classList.add('dragging');
