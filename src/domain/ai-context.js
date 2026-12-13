@@ -5,7 +5,7 @@
 import { BRISTOL_TYPES, STOOL_COLORS, SYMPTOM_OK } from './catalog.js';
 import { addDays } from './dates.js';
 import { gutScore, symptomsOf, emptyDay, hasData, fiberOf, waterOf } from './score.js';
-import { cycleDay, cyclePhase } from './cycle.js';
+import { cycleDay, cyclePhase, periodLen } from './cycle.js';
 import { goalLabels, validHeight, validWeight } from './profile.js';
 import { dailyTargets } from './targets.js';
 
@@ -29,7 +29,8 @@ function aiProfile(profile, todayK) {
     pregnant: !!p.pregnant,
     hormonal_contraception: p.coc ? 'КОК' : null,
     menopause: !!p.menopause,
-    cycle: cd ? { day: cd, approximate: !!p.lastApprox, length: p.len, phase: cyclePhase(cd, p.len, p.coc)[0] } : null,
+    breastfeeding: !!p.feeding,
+    cycle: cd ? { day: cd, approximate: !!p.lastApprox, length: p.len, period_days: periodLen(p), irregular: !!p.irregular, phase: cyclePhase(cd, p.len, p.coc)[0] } : null,
     daily_targets: { water_ml: t.waterMl, fiber_g: t.fiberG },
     using_app_since: p.since ? p.since.slice(0, 10) : null
   };

@@ -31,7 +31,7 @@
 | Событие | Когда | Свойства |
 |---|---|---|
 | `onboarding_started` | показан первый шаг онбординга новому пользователю | — |
-| `onboarding_skipped` | «Не сейчас» на шаге цикла | `step` (`cycle`) |
+| `onboarding_skipped` | «Не учитывать цикл» на шаге цикла | `step` (`cycle`) |
 | `onboarding_step_viewed` | показ шага | `step`, `step_index` |
 | `onboarding_step_completed` | «Дальше» на шаге | `step` + `sex`, `age`, `has_height`, `has_weight` (about) / `goals`, `goals_count`, `has_custom_goal` (goals) / `cycle_enabled`, `last_period` (cycle) |
 | `onboarding_validation_error` | не заполнены имя/пол | `step`, `missing` |
@@ -58,7 +58,12 @@
 | `stool_status_selected` | «Был» / «Не было» | `value` (`had` / `none` / `cleared`) |
 | `bristol_type_selected` | выбор типа | `bristol_type` 1–7 |
 | `stool_color_selected` | выбор цвета стула | `color` (`brown` / `light` / `yellow` / `green` / `dark` / `red` / `cleared`), `where` (`form` — новая запись / `entry` — правка) |
-| `stress_set` | ползунок стресса отпущен или кнопка «Низкий / Средний / Высокий» (2 / 5 / 8) | `stress` 0–10 (`null` — отметку сняли), `where` |
+| `stress_set` | ползунок стресса: Нет / Низкий / Умеренный / Высокий / Очень высокий (0 / 2 / 5 / 8 / 10) | `stress` 0–10, `where` |
+| `period_start_set` | начало месячных выбрано карандашом в записи или на экране «Твой цикл» | `days_ago`, `source` (`add` / `profile`), `correction`, `cycle_length`, `length_learned` |
+| `cycle_edit_opened` | карандаш у строки цикла в записи | `where` |
+| `cycle_page_opened` | открыт экран «Твой цикл» | `source` (`profile` / `toast`) |
+| `period_length_set` | «Сколько дней длятся» | `value` (3–7 или `unknown`), `screen` |
+| `cycle_bucket_set` | «Цикл обычно» | `value` |
 | `symptom_toggled` | чип самочувствия | `symptom`, `selected` |
 | `period_marked` | «Месячные» / «Месячных нет» | `value` |
 | `food_photo_added` | выбрано фото блюда | `source`, `file_type`, `size_kb` |

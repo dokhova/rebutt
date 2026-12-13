@@ -6,8 +6,8 @@ import { Component } from '../core/runtime.js';
 import { installSheetDrag, animateSheetClose } from '../core/sheet-drag.js';
 import { newId } from '../core/id.js';
 import { APP_NAME, SUPPORT_URL, LEGAL_DOCS, LEGAL_VERSION, IS_DEMO, BOT_USERNAME } from '../config.js';
-import { keyOf, addDays, nowHM, dayMonth } from '../domain/dates.js';
-import { AGE_MIN, AGE_MAX, CYCLE_LEN_MIN, CYCLE_LEN_MAX, EXAMPLE_MEALS, SYMPTOM_OK } from '../domain/catalog.js';
+import { keyOf, addDays, diffDays, nowHM, dayMonth } from '../domain/dates.js';
+import { AGE_MIN, AGE_MAX, CYCLE_LEN_MIN, CYCLE_LEN_MAX, EXAMPLE_MEALS, SYMPTOM_OK, STRESS_STEPS } from '../domain/catalog.js';
 import { gutScore, emptyDay, hasData, weekComfort } from '../domain/score.js';
 import { daysFromLog, inviteCodeFrom, firstName, namesList, STREAK_HORIZON } from '../domain/friends.js';
 import { blankProfile, profileTraits, onboardingFlow, parseBodyInput, validHeight, validWeight } from '../domain/profile.js';
@@ -26,7 +26,7 @@ import { draftForStorage, restoreDraft, draftSections, isDraftEmpty } from '../d
 import { exportCSV, openDoctorReport } from '../services/export.js';
 import { isTelegram, openTelegramLink, syncBackButton, telegramUser, hapticSelection, homeScreenPlatform, canAddToHomeScreen, checkHomeScreenStatus, addToHomeScreen, onHomeScreenAdded, telegramStartParam, requestBotWriteAccess, showSettingsButton } from '../services/telegram.js';
 import { homePromptSnoozed } from '../domain/home-prompt.js';
-import { newCycleStartAgo } from '../domain/cycle.js';
+import { newCycleStartAgo, cycleStarts, learnedLength, CYCLE_LEN_BUCKETS } from '../domain/cycle.js';
 import { loadLegalHtml, legalIdByHref } from '../services/legal.js';
 import { applyTheme, readTheme, saveTheme } from '../services/theme.js';
 import { supabase, signOut } from '../services/supabase.js';
@@ -52,7 +52,6 @@ const SENTENCE_DELAY_MS = 900;
 const WATER_MAX_ML = 20000;
 const WATER_CUP_ML = 250;
 /** Уровни стресса на экране «Запись» → значение шкалы 0–10 */
-const STRESS_LEVELS = { low: 2, mid: 5, high: 8 };
 
 /** Имена экранов в аналитике */
 const SCREEN_EVENT_NAME = { today: 'today', add: 'add_entry', insights: 'insights', profile: 'profile' };
@@ -143,8 +142,10 @@ export default class App extends Component {
       booting: !IS_DEMO && !!supabase && !profile.onboardedAt,
       onbStep: 'consent', consent: false,
       onbPeriodPicked: false, // в онбординге выбрали день начала месячных
-      onbPeriodNow: '',       // онбординг, шаг «Цикл»: месячные идут сейчас? '' | 'yes' | 'no'
+      onbPerLenPicked: false, // в онбординге ответили «сколько длятся»
       cycleCal: false,        // в профиле раскрыт календарь «Когда начались месячные»
+      cyclePage: false,       // профиль: открыт экран «Твой цикл»
+      cycleEdit: false,       // запись: раскрыта лента дней под карандашом
       docsOpen: false,        // в профиле раскрыт список документов
       goalsOpen: false,       // в профиле раскрыты цели
       legal: null,        // открытый документ: { id, title, html, error }
@@ -391,18 +392,37 @@ export default class App extends Component {
 
   // ================= общее =================
 
-  showToast(message) {
+  /** Тост сверху. action — что сделать по нажатию на тост (например, открыть «Твой цикл») */
+  showToast(message, action = null) {
     clearTimeout(this.toastTimer);
+    this.toastAction = action;
     this.setState({ toast: message });
     this.toastTimer = setTimeout(() => this.setState({ toast: '' }), TOAST_MS);
+  }
+
+  tapToast() {
+    const action = this.toastAction;
+    clearTimeout(this.toastTimer);
+    this.toastAction = null;
+    this.setState({ toast: '' });
+    if (action) action();
   }
 
   navigate(screen, source = 'tab') {
     if (screen === 'add') { this.openAddSheet(source); return; } // «+» — шторка поверх, не отдельный экран
     if (this.state.screen === screen) return;
     track('nav_clicked', { to: SCREEN_EVENT_NAME[screen], from: SCREEN_EVENT_NAME[this.state.screen], source });
-    this.setState({ screen });
+    this.setState({ screen, cyclePage: false });
   }
+
+  /** Профиль → «Твой цикл» (из записи — по нажатию на тост) */
+  openCyclePage(source = 'profile') {
+    if (this.state.addSheet) this.closeAddSheet();
+    this.setState({ screen: 'profile', cyclePage: true, cycleEdit: false });
+    track('cycle_page_opened', { source });
+  }
+
+  closeCyclePage() { this.setState({ cyclePage: false }); }
 
   /** Стрелки «‹ Сегодня ›»: на день назад или вперёд в пределах [начало использования, сегодня] */
   shiftDay(delta) {
@@ -444,6 +464,7 @@ export default class App extends Component {
     else if (s.mealEdit) this.closeMeal();
     else if (s.entryEdit) this.closeEntry();
     else if (s.waterEdit) this.closeWater();
+    else if (s.screen === 'profile' && s.cyclePage) this.closeCyclePage();
     else if (s.screen === 'profile') this.navigate('today', 'back');
     else if (s.screen === 'onboarding') this.onboardingBack();
   }
@@ -595,13 +616,67 @@ export default class App extends Component {
     track('period_start_picked', { days_ago: ago, screen: this.state.screen });
   }
 
-  /** Онбординг, шаг «Цикл»: «Месячные идут сейчас?» — сбрасывает выбранный день, чтобы ответить заново */
-  setPeriodNow(v) {
-    this.setState({ onbPeriodNow: v, onbPeriodPicked: false });
-    track('period_now_answered', { value: v });
+  toggleCycleCalendar() { this.setState({ cycleCal: !this.state.cycleCal }); }
+
+  /**
+   * Начало последних месячных — из записи (карандаш) или с экрана «Твой цикл». ago — дней назад.
+   * День начала отмечается в журнале как день месячных; по промежуткам между началами уточняется длина цикла.
+   * Если прежнее начало было меньше чем за 15 дней — это исправление той же даты: прежнюю одиночную отметку убираем.
+   */
+  setPeriodStart(ago, source) {
+    const s = this.state, p = s.profile, todayK = this.today();
+    const startK = addDays(todayK, -ago);
+    const log = { ...s.log };
+    const prevK = !p.lastUnknown ? addDays(todayK, -p.lastAgo) : null;
+    const correction = prevK && prevK !== startK && Math.abs(diffDays(prevK, startK)) < 15;
+    if (correction && log[prevK] && log[prevK].period && !(log[addDays(prevK, -1)] || {}).period && !(log[addDays(prevK, 1)] || {}).period) {
+      log[prevK] = { ...log[prevK], period: false };
+      if (!IS_DEMO) store.setPeriodDay(prevK, false);
+    }
+    if (!(log[startK] || {}).period) {
+      log[startK] = { ...(log[startK] || emptyDay()), period: true };
+      if (!IS_DEMO) store.setPeriodDay(startK, true);
+    }
+    const starts = cycleStarts(log).filter((k) => k <= startK);
+    if (prevK && !p.lastApprox && !correction && prevK < startK && !starts.includes(prevK)) starts.push(prevK);
+    starts.sort();
+    const len = Math.min(CYCLE_LEN_MAX, Math.max(CYCLE_LEN_MIN, learnedLength(starts, p.len)));
+    this.setState({ log, cycleEdit: false });
+    const patch = { lastUnknown: false, lastApprox: false, lastAgo: Math.min(60, Math.max(0, ago)) };
+    if (len !== p.len && !p.irregular) patch.len = len;
+    this.updateProfile(patch, 'cycle_last');
+    track('period_start_set', { days_ago: ago, source, correction: !!correction, cycle_length: patch.len || p.len, length_learned: !!patch.len });
   }
 
-  toggleCycleCalendar() { this.setState({ cycleCal: !this.state.cycleCal }); }
+  /** Запись: карандаш у строки цикла — раскрыть/свернуть ленту дней */
+  toggleCycleEdit() {
+    const open = !this.state.cycleEdit;
+    this.setState({ cycleEdit: open });
+    if (open) track('cycle_edit_opened', { where: 'add' });
+  }
+
+  /** Запись: выбрали день начала в ленте под карандашом */
+  pickPeriodStartFromEntry(ago) {
+    this.setPeriodStart(ago, 'add');
+    this.showToast('Сохранили. Поменять — в профиле', () => this.openCyclePage('toast'));
+  }
+
+  /** Сколько длятся месячные: 3…7 или null («не знаю» — считаем 5) */
+  setPeriodLength(n) {
+    if (this.state.screen === 'onboarding') this.setState({ onbPerLenPicked: true });
+    this.updateProfile({ perLen: n }, 'period_length');
+    track('period_length_set', { value: n || 'unknown', screen: this.state.screen });
+  }
+
+  /** «Цикл обычно»: до 25 / 26–30 / 31+ — длина цикла; «Разный» — без прогнозов */
+  setCycleBucket(label) {
+    if (label === 'Разный') this.updateProfile({ irregular: !this.state.profile.irregular }, 'cycle_irregular');
+    else {
+      const len = (CYCLE_LEN_BUCKETS.find(([l]) => l === label) || [])[1];
+      if (len) this.updateProfile({ len, irregular: false }, 'cycle_length');
+    }
+    track('cycle_bucket_set', { value: label });
+  }
 
   toggleDocs() { this.setState({ docsOpen: !this.state.docsOpen }); }
 
@@ -615,12 +690,12 @@ export default class App extends Component {
     track('cycle_toggled', { enabled });
   }
 
-  /** Беременность, приём КОК или менопауза (option: 'pregnant' | 'coc' | 'menopause').
-   *  Менопауза не сочетается с беременностью и КОК — включение одного снимает другое. */
+  /** Беременность, кормление грудью, приём КОК или менопауза (option: 'pregnant' | 'feeding' | 'coc' | 'menopause').
+   *  Менопауза не сочетается с остальными — включение одного снимает другое. */
   toggleCycleOption(option) {
     const enabled = !this.state.profile[option];
     const patch = { [option]: enabled };
-    if (enabled && option === 'menopause') Object.assign(patch, { pregnant: false, coc: false });
+    if (enabled && option === 'menopause') Object.assign(patch, { pregnant: false, coc: false, feeding: false });
     if (enabled && option !== 'menopause') patch.menopause = false;
     this.updateProfile(patch, option);
     track('cycle_option_toggled', { option, enabled });
@@ -811,14 +886,6 @@ export default class App extends Component {
     this.addWater(Math.max(0, target) - total);
   }
 
-  /** Стресс тремя кнопками: низкий / средний / высокий → 2 / 5 / 8 по шкале 0–10; повторный тап снимает отметку */
-  setStressLevel(level, target = 'form') {
-    const v = STRESS_LEVELS[level];
-    if (v == null) return;
-    if (this.gutDraft(target).stress === v) { this.setGutDraft(target, { stress: null }); track('stress_set', { stress: null, where: target }); return; }
-    this.setStress(v, target);
-  }
-
   /** Свайп по карусели типов стула: следующий / предыдущий тип, стул отмечается как «был» */
   stepBristolType(delta, target = 'form') {
     const d = this.gutDraft(target), cur = d.stool === 'had' ? d.type : 4;
@@ -862,6 +929,14 @@ export default class App extends Component {
   }
 
   /** Стресс: событие шлём один раз после того, как ползунок отпустили */
+  /** Стресс ползунком: шаг 0…4 → STRESS_STEPS */
+  setStressStep(step, target = 'form') {
+    const i = Math.min(STRESS_STEPS.length - 1, Math.max(0, Math.round(Number(step) || 0)));
+    if (this.gutDraft(target).stress === STRESS_STEPS[i]) return;
+    hapticSelection();
+    this.setStress(STRESS_STEPS[i], target);
+  }
+
   setStress(value, target = 'form') {
     this.setGutDraft(target, { stress: Math.min(10, Math.max(0, Number(value) || 0)) });
     clearTimeout(this.stressTimer);
@@ -994,12 +1069,6 @@ export default class App extends Component {
     this.setLastPeriod(ago);
     this.showToast('Сохранено. ' + (ago === 0 ? 'Сегодня' : dayMonth(dayK)) + ' — 1-й день цикла');
     track('cycle_restarted_by_mark', { days_ago: ago });
-  }
-
-  setPeriodMark(value) {
-    const v = this.state.form.period === value ? '' : value;
-    this.setForm({ period: v });
-    track('period_marked', { value: v || 'cleared' });
   }
 
   // ---------- еда ----------

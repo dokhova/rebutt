@@ -1,21 +1,23 @@
 // «Профиль»: четыре группы — о себе (данные и цели), цикл, приложение (напоминания, ярлык), данные и помощь.
 import { APP_VERSION, SUPPORT_URL, LEGAL_DOCS } from '../config.js';
-import { GOALS, CYCLE_OPTIONS } from '../domain/catalog.js';
-import { yearsWord, dayMonthShort, addDays } from '../domain/dates.js';
+import { GOALS } from '../domain/catalog.js';
+import { yearsWord } from '../domain/dates.js';
 import { cycleDay } from '../domain/cycle.js';
 import { homeScreenPlatform } from '../services/telegram.js';
-import { periodSteps } from './period-steps.js';
+import { cycleForm } from './cycle-form.js';
 import { IS_DEMO } from '../config.js';
 import { bodyFieldsView } from './body-fields.js';
-import { noCyclePhases } from '../domain/profile.js';
 
 export function profileView(app) {
-  const p = app.state.profile;
+  const p = app.state.profile, cyclePage = !!app.state.cyclePage && p.sex === 'f';
   const chip = (on) => 'chip' + (on ? ' on' : '');
   const sw = (on) => 'switch' + (on ? ' on' : '');
 
   return {
-    back: () => app.navigate('today', 'back'),
+    back: () => app.back(),
+    topTitle: cyclePage ? '' : 'Профиль',
+    cyclePage,
+    settingsPage: !cyclePage,
     initial: (p.name.trim()[0] || '·').toUpperCase(),
     avatarUrl: app.state.avatarUrl,
     noAvatar: !app.state.avatarUrl,
@@ -46,22 +48,13 @@ export function profileView(app) {
     }),
 
     isFemale: p.sex === 'f',
+    openCycle: () => app.openCyclePage('profile'),
+    cyclePlate: cyclePlate(app, p),
+    // экран «Твой цикл»
     cycleOn: p.cycle,
     cycleSwitch: sw(p.cycle),
     toggleCycle: () => app.toggleCycle(),
-    cycleOptions: CYCLE_OPTIONS.map(([id, label]) => ({ label, on: !!p[id], cls: chip(p[id]), toggle: () => app.toggleCycleOption(id) })),
-    // свёрнуто — одна строка «День цикла»; по нажатию — короткие вопросы, длина цикла и особые случаи
-    cycleSummary: noCyclePhases(p) ? (p.pregnant ? 'беременность' : 'менопауза') : null,
-    showCycleDates: p.cycle && !noCyclePhases(p),
-    // день цикла сегодня: «−» / «+» двигают начало месячных; не знаем дату — начинаем с 1-го дня
-    ...cycleDayView(app, p),
-    cycleCalOpen: app.state.cycleCal,
-    toggleCycleCal: () => app.toggleCycleCalendar(),
-    cycleCalChevron: 'row-chevron cal-chevron' + (app.state.cycleCal ? ' open' : ''),
-    ...periodSteps(app),
-    cycleLen: p.len,
-    lenMinus: () => app.setCycleLength(p.len - 1),
-    lenPlus: () => app.setCycleLength(p.len + 1),
+    cf: cycleForm(app, 'profile'),
 
     // ярлык на экран «Домой»: в Telegram на телефоне (в демо — чтобы было видно на показах)
     showHomeScreen: !!homeScreenPlatform() || IS_DEMO,
@@ -87,12 +80,12 @@ export function profileView(app) {
 }
 
 
-function cycleDayView(app, p) {
-  const todayK = app.today();
-  const cd = cycleDay(p, todayK, todayK);
-  const start = cd ? addDays(todayK, -(cd - 1)) : '';
-  return {
-    cycleDayValue: !cd ? 'не указан' : p.lastApprox ? 'примерно ' + cd + '-й' : cd + '-й день',
-    cycleStartLabel: !cd ? 'Укажите начало месячных' : p.lastApprox ? 'Уточнится, когда отметишь месячные' : 'Начались ' + dayMonthShort(start),
-  };
+/** Плашка «Твой цикл» в профиле: что сейчас — одним словом */
+function cyclePlate(app, p) {
+  if (!p.cycle) return 'не учитывается';
+  if (p.pregnant) return 'беременность';
+  if (p.menopause) return 'менопауза';
+  const todayK = app.today(), cd = cycleDay(p, todayK, todayK);
+  if (!cd) return 'указать начало';
+  return (p.lastApprox ? '≈ ' : '') + cd + '-й день';
 }

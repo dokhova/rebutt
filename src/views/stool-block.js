@@ -1,7 +1,7 @@
 // Блок «Стул» — один для новой записи («+») и для правки записи из «Записей дня»:
 // был / не было, карусель типов (свайп пальцем, стрелки, тап по соседнему), самочувствие, стресс тремя кнопками.
 // target: 'form' — «+», 'edit' — правка записи. Шаблоны — partials/add-carousel.html, screens/add.html, screens/entry.html.
-import { BRISTOL_TYPES, SYMPTOMS } from '../domain/catalog.js';
+import { BRISTOL_TYPES, SYMPTOMS, STRESS_STEPS, STRESS_LABELS } from '../domain/catalog.js';
 
 const STEP_PX = 104;      // шаг карусели: ширина карточки 80 + промежуток 24 (как в CSS .cinner)
 const DRAG_START_PX = 8;  // меньше — это тап, а не свайп
@@ -10,7 +10,22 @@ const CLICK_AFTER_DRAG_MS = 300;
 let drag = null;          // палец на карусели: { x, id, moved }
 let dragEndedAt = 0;      // чтобы отпущенный свайп не считался тапом по карточке
 
-export const STRESS_BUTTONS = [['low', 'Низкий', 2], ['mid', 'Средний', 5], ['high', 'Высокий', 8]];
+
+/** Ближайший шаг для сохранённого значения 0–10 (старые записи кнопками — 2 / 5 / 8 — попадают точно); null → -1 */
+export const stressStepOf = (v) => (v == null ? -1 : STRESS_STEPS.reduce((best, sv, i) => (Math.abs(sv - v) < Math.abs(STRESS_STEPS[best] - v) ? i : best), 0));
+
+function stressSlider(app, value, target) {
+  const step = stressStepOf(value), set = step >= 0;
+  return {
+    step: set ? step : 0,
+    label: set ? STRESS_LABELS[step] : 'не отмечен',
+    labelCls: 'stress-value' + (set ? '' : ' empty'),
+    // заливка дорожки до центра бегунка (бегунок 28px); пока не отмечен — пустая, бегунок бледный
+    fillStyle: '--fill: ' + (set ? 'calc(14px + (100% - 28px) * ' + step / 4 + ')' : '0px'),
+    trackCls: 'stress-track' + (set ? '' : ' empty'),
+    set: (e) => app.setStressStep(e.target.value, target)
+  };
+}
 
 export function stoolBlockView(app, target) {
   const d = app.gutDraft(target);
@@ -69,8 +84,6 @@ export function stoolBlockView(app, target) {
       const on = d.sym.includes(label);
       return { label, on, cls: 'gchip' + (on ? ' on' : ''), pick: () => app.toggleSymptom(label, target) };
     }),
-    stressLevels: STRESS_BUTTONS.map(([id, label, v]) => ({
-      label, on: d.stress === v, cls: 'gseg' + (d.stress === v ? ' on' : ''), pick: () => app.setStressLevel(id, target)
-    }))
+    stress: stressSlider(app, d.stress, target)
   };
 }

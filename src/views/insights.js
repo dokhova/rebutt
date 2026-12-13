@@ -2,7 +2,7 @@
 import { IS_DEMO } from '../config.js';
 import { parseKey, addDays, MONTHS_GEN, WEEKDAYS_SHORT } from '../domain/dates.js';
 import { gutScore, symptomsOf, toneOf, hasData, TONE_WORD } from '../domain/score.js';
-import { cycleDay, daysToLuteal } from '../domain/cycle.js';
+import { cycleDay, daysToLuteal, unpredictable } from '../domain/cycle.js';
 import { splitSentences } from '../domain/text.js';
 import { friendsInsightsView } from './friends.js';
 
@@ -71,7 +71,8 @@ export function insightsView(app) {
     symptomDaysText: symptomDays + ' из ' + pastDays,
     fiberAvg: meals ? (fiberSum / meals).toFixed(1).replace('.', ',') + ' г' : '—',
     noticed: noticedText(app, todayK, { dataDays, normalPct, symptomDays }),
-    showCycleNote: cdToday > 0 && !p.coc && !p.lastApprox,
+    // только пока фаза «перед месячными» впереди; при «Разном» цикле и кормлении — без прогнозов
+    showCycleNote: cdToday > 0 && cdToday < p.len - 11 && !p.coc && !p.lastApprox && !unpredictable(p),
     daysToLuteal: daysToLuteal(cdToday, p.len)
   };
 }

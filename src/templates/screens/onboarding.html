@@ -25,6 +25,8 @@
       <h1 class="title">Давайте знакомиться</h1>
       <div class="subtitle">Это займёт около минуты</div>
     </div>
+    <div class="onb-gut">
+    <div class="hero-gut" aria-hidden="true"></div>
     <div class="gcard g-lav gblock onb-block fields">
       <div class="field">
         <label class="caption" for="onbName">Имя</label>
@@ -55,6 +57,7 @@
         <sc-if value="{{body.error}}"><div class="hint body-error">{{body.error}}</div></sc-if>
       </div>
     </div>
+    </div>
   </div>
 </sc-if>
 
@@ -65,6 +68,8 @@
       <h1 class="title">Чего хотите добиться?</h1>
       <div class="subtitle">Можно выбрать несколько</div>
     </div>
+    <div class="onb-gut">
+    <div class="hero-gut" aria-hidden="true"></div>
     <div class="gcard g-moss gblock onb-block goal-list">
       <sc-for list="{{goals}}" as="g">
         <button class="{{g.cls}}" aria-pressed="{{g.on}}" onClick="{{g.pick}}">
@@ -77,27 +82,15 @@
         <input id="onbOther" class="field-input fade-in" type="text" placeholder="Напишите свою цель" value="{{otherText}}" onChange="{{setOther}}">
       </sc-if>
     </div>
+    </div>
   </div>
 </sc-if>
 
-<!-- Шаг: цикл (только для женщин) -->
+<!-- Шаг: цикл (только для женщин) — тот же блок, что «Твой цикл» в профиле: partials/cycle-form.html -->
 <sc-if value="{{step.cycle}}">
   <div class="onb-step fade-in">
-    <div class="page-head">
-      <h1 class="title">Учитывать цикл?</h1>
-      <div class="subtitle">Подскажем, когда кишечник может вести себя иначе</div>
-    </div>
-    <sc-if value="{{askLastPeriod}}">
-      <div class="gcard g-lav gblock onb-block">
-        <sc-include name="period-steps"></sc-include>
-      </div>
-    </sc-if>
-    <div class="section onb-extra">
-      <div class="caption">Если актуально</div>
-      <div class="chips">
-        <sc-for list="{{cycleOptions}}" as="o"><button class="{{o.cls}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for>
-      </div>
-    </div>
+    <div class="page-head"><h1 class="title">Твой цикл</h1></div>
+    <sc-include name="cycle-form"></sc-include>
   </div>
 </sc-if>
 
@@ -110,5 +103,5 @@
       </div>
     </sc-if>
     <button class="{{nextCls}}" onClick="{{next}}">{{nextLabel}}<sc-if value="{{step.consent}}"><svg class="btn-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg></sc-if></button>
-    <sc-if value="{{step.cycle}}"><button class="text-btn" onClick="{{skipCycle}}">Не сейчас</button></sc-if>
+    <sc-if value="{{step.cycle}}"><button class="text-btn" onClick="{{skipCycle}}">Не учитывать цикл</button></sc-if>
 </div>

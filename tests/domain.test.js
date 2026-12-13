@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keyOf, parseKey, addDays, diffDays, mondayOf, yearsWord } from '../src/domain/dates.js';
 import { gutScore, toneOf, symptomsOf } from '../src/domain/score.js';
-import { cycleDay, cyclePhase, cycleHint, isPeriodDay, newCycleStartAgo } from '../src/domain/cycle.js';
+import { cycleDay, cyclePhase, cycleHint, isPeriodDay, newCycleStartAgo, isLate, cycleStarts, learnedLength, lenBucket } from '../src/domain/cycle.js';
 import { blankProfile, onboardingFlow } from '../src/domain/profile.js';
 import { buildAiContext } from '../src/domain/ai-context.js';
 
@@ -47,7 +47,8 @@ test('показатель: «стула не было»', () => {
 test('цикл: день и фаза', () => {
   const p = { ...blankProfile(), cycle: true, lastAgo: 0, len: 28 };
   assert.equal(cycleDay(p, '2026-10-18', '2026-10-18'), 1);
-  assert.equal(cycleDay(p, '2026-11-15', '2026-10-18'), 1); // через 28 дней
+  assert.equal(cycleDay(p, '2026-11-15', '2026-10-18'), 29); // через 28 дней месячных нет — 29-й день, не снова 1-й
+  assert.equal(cycleDay(p, '2026-10-17', '2026-10-18'), 28); // накануне начала — последний день прошлого цикла
   assert.equal(cyclePhase(3, 28)[0], 'Месячные');
   assert.equal(cyclePhase(25, 28)[0], 'Перед месячными');
   assert.equal(cycleDay({ ...p, cycle: false }, '2026-10-18', '2026-10-18'), 0);
@@ -374,4 +375,39 @@ test('вопросы ИИ: из записей недели, иначе по ц�
   const q = aiQuestions(p, log, T, addDays);
   assert.equal(q.length, 3);
   assert.deepEqual(q, ['Отчего у меня бывает вздутие?', 'Почему стул бывает твёрдым?', 'Как стресс влияет на мой кишечник?']);
+});
+
+
+test('цикл: задержка, длительность месячных, непредсказуемый цикл', () => {
+  const p = { ...blankProfile(), cycle: true, lastAgo: 30, len: 28 }; // сегодня 31-й день
+  const today = '2026-12-13';
+  assert.equal(cycleDay(p, today, today), 31);
+  assert.equal(isLate(p, 31), true);
+  assert.equal(isLate({ ...p, irregular: true }, 31), false);
+  assert.equal(isLate({ ...p, coc: true }, 31), false);
+  assert.equal(cycleHint(31, 28)[0], 'Задержка · 3 дн.');
+  assert.equal(cycleHint(14, 28, false, false, true), null); // «Разный» цикл — без прогнозов
+  assert.equal(cycleHint(2, 28, false, true, true)[0], 'Месячные');
+  assert.equal(cyclePhase(31, 28)[0], 'Задержка');
+  // сколько длятся месячные
+  assert.equal(isPeriodDay({ ...p, perLen: 3 }, day([]), 4), false);
+  assert.equal(isPeriodDay({ ...p, perLen: 7 }, day([]), 6), true);
+  assert.equal(isPeriodDay(p, day([]), 5), true); // не знаю — 5 дней
+  // отметка на 31-й день — новое начало цикла
+  assert.equal(newCycleStartAgo(p, today, today, false), 0);
+});
+
+test('цикл: длина по отметкам начала', () => {
+  const log = {
+    '2026-09-08': day([], [], true), '2026-09-09': day([], [], true),
+    '2026-10-06': day([], [], true),
+    '2026-11-04': day([], [], true), '2026-11-05': day([], [], true)
+  };
+  assert.deepEqual(cycleStarts(log), ['2026-09-08', '2026-10-06', '2026-11-04']);
+  assert.equal(learnedLength([...cycleStarts(log), '2026-12-04'], 28), 29); // 28, 29, 30 → 29
+  assert.equal(learnedLength(['2026-12-04'], 31), 31);                     // промежутков нет — прежняя длина
+  assert.equal(learnedLength(['2026-10-01', '2026-10-10', '2026-11-08'], 28), 29); // 9 дней — не цикл, пропускаем
+  assert.equal(lenBucket(24), 'до 25');
+  assert.equal(lenBucket(28), '26–30');
+  assert.equal(lenBucket(33), '31+');
 });

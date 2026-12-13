@@ -9,6 +9,8 @@ import { GOALS, HEIGHT_MIN, HEIGHT_MAX, WEIGHT_MIN, WEIGHT_MAX } from './catalog
  *   lastAgo — дней назад начались месячные, lastApprox — дата примерная («2–3 недели назад»), len — длина цикла
  *   pregnant — беременность (фазы цикла не считаются), coc — приём КОК (фазы сглажены),
  *   menopause — менопауза (фазы цикла и даты месячных не считаются)
+ *   perLen — сколько дней длятся месячные (3…7, null — «не знаю», считаем 5)
+ *   irregular — цикл «Разный» (прогнозы не показываем), feeding — кормит грудью (тоже без прогнозов)
  *   am / pm — напоминания утром / вечером
  *   onboardedAt — ISO-время завершения онбординга (null — ещё не прошёл)
  *   since — 'YYYY-MM-DD', дата начала использования
@@ -16,6 +18,7 @@ import { GOALS, HEIGHT_MIN, HEIGHT_MAX, WEIGHT_MIN, WEIGHT_MAX } from './catalog
 export const blankProfile = () => ({
   name: '', age: 28, sex: '', height: null, weight: null, goals: [], other: '',
   cycle: false, lastUnknown: false, lastApprox: false, lastAgo: 11, len: 28, pregnant: false, coc: false, menopause: false,
+  perLen: null, irregular: false, feeding: false,
   am: true, pm: false, onboardedAt: null, since: ''
 });
 
@@ -48,6 +51,9 @@ export const profileTraits = (p) => ({
   pregnant: !!p.pregnant,
   coc: !!p.coc,
   menopause: !!p.menopause,
+  breastfeeding: !!p.feeding,
+  cycle_irregular: !!p.irregular,
+  period_length: p.perLen || null,
   reminder_am: !!p.am,
   reminder_pm: !!p.pm,
   onboarded_at: p.onboardedAt

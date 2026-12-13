@@ -13,10 +13,16 @@
 <div class="gcard g-lav gblock">
   <div class="gblock-head"><h2 class="gblock-title">Что ещё влияет</h2><span class="gblock-sub">можно пропустить</span></div>
   <div class="grows">
+    <!-- цикл: день считается от начала месячных; карандаш — поменять начало (лента дней), тост ведёт в профиль -->
     <sc-if value="{{cycleEnabled}}">
-      <div class="grow"><span>Месячные<sc-if value="{{cycleDayKnown}}"><span class="grow-sub num"> · день {{cycleDay}}</span></sc-if></span><button class="{{periodSwitch}}" onClick="{{togglePeriod}}" role="switch" aria-checked="{{periodOn}}" aria-label="Месячные"></button></div>
+      <div class="grow"><span>{{cycleRow.title}}<span class="grow-sub num"> · {{cycleRow.sub}}</span></span><button class="{{cycleRow.pencilCls}}" onClick="{{cycleRow.toggle}}" aria-label="Изменить начало месячных" aria-expanded="{{cycleRow.open}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"></path></svg></button></div>
+      <sc-if value="{{cycleRow.open}}">
+        <div class="grow stack fade-in"><span class="grow-sub">Когда начались последние?</span>
+          <div class="cf-days" ref="{{cycleRow.daysRef}}"><sc-for list="{{cycleRow.days}}" as="d"><button class="{{d.cls}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" onClick="{{d.pick}}"><span class="cf-wd">{{d.wd}}</span><span class="cf-n">{{d.num}}</span></button></sc-for></div>
+        </div>
+      </sc-if>
     </sc-if>
-    <div class="grow stack"><span>Стресс</span><div class="gsegs small"><sc-for list="{{stressLevels}}" as="l"><button class="{{l.cls}}" aria-pressed="{{l.on}}" onClick="{{l.pick}}">{{l.label}}</button></sc-for></div></div>
+    <sc-include name="stress-slider"></sc-include>
   </div>
 </div>
 

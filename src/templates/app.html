@@ -43,6 +43,6 @@
   <sc-if value="{{showFriendsModal}}"><sc-include name="friends-modal"></sc-include></sc-if>
 
   <sc-if value="{{hasToast}}">
-    <div class="toast fade-in" role="status">{{toast}}</div>
+    <div class="toast fade-in" role="status" onClick="{{tapToast}}">{{toast}}</div>
   </sc-if>
 </div>
