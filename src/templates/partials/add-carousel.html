@@ -1,7 +1,7 @@
 <!-- Карусель типов стула: лента едет за пальцем и плавно доезжает до ближайшего типа; стрелки и тап по соседнему.
      Значения: src/views/stool-block.js -->
 <div class="carousel">
-  <div class="ctrack" onPointerDown="{{cdrag}}" onPointerMove="{{cdrag}}" onPointerUp="{{cdrag}}" onPointerCancel="{{cdrag}}">
+  <div class="ctrack" ref="{{ctrackRef}}" onPointerDown="{{cdrag}}" onPointerMove="{{cdrag}}" onPointerUp="{{cdrag}}" onPointerCancel="{{cdrag}}">
     <div class="cinner" style="{{cindex}}">
       <sc-for list="{{ctypes}}" as="c">
         <button class="{{c.cls}}" onClick="{{c.pick}}" aria-label="{{c.aria}}">

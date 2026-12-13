@@ -1,10 +1,11 @@
 <!-- Трекинг с друзьями: одна строка над «Комфорт кишечника». Значения: friendsHomeView в src/views/friends.js
-     Кольцо — комфорт кишечника за 7 дней, галочка — сегодня есть отметка. Тап по аватару — карточка (напомнить, убрать). -->
+     Кольцо и число под ним — комфорт кишечника за 7 дней, галочка — сегодня есть отметка. Тап по аватару — карточка (напомнить, убрать). -->
 <div class="fr-card">
   <div class="fr-avs">
     <sc-for list="{{fr.avatars}}" as="a">
       <button class="fr-av" style="{{a.z}}" onClick="{{a.open}}" aria-label="{{a.label}}">
         <span class="fr-ring" style="{{a.ring}}"><span class="{{a.cls}}">{{a.letter}}</span></span>
+        <span class="fr-pct" aria-hidden="true">{{a.pct}}</span>
         <sc-if value="{{a.done}}"><span class="fr-check" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if>
       </button>
     </sc-for>

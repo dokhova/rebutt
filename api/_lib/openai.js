@@ -21,35 +21,63 @@ export const SAFETY = [
   'Рост и вес нужны только для ориентиров. Не оценивай вес и фигуру, не называй ИМТ, не предлагай похудеть, если человек сам об этом не спросил. Если среди целей «Похудеть» — поддерживай через бережные привычки (вода, клетчатка, овощи, регулярная еда, движение), без жёстких диет, подсчёта калорий, запретов и голодания.'
 ].join(' ');
 
-// У моделей gpt-5 часть лимита уходит на рассуждения, поэтому запас токенов большой
+// Модель отключили (OpenAI время от времени выводит модели из API) — не ломаемся: спрашиваем у OpenAI список
+// доступных моделей и берём ближайшую замену по списку ниже. Найденную запоминаем, пока функция «тёплая».
+const MODEL_GONE = /deprecat|does not exist|model_not_found|no longer (available|supported)|not have access to model|unknown model/i;
+const REPLACEMENT_PREFERENCE = [/^gpt-6(\.\d+)?-terra$/, /^gpt-5\.\d+-terra$/, /^gpt-5\.\d+-mini$/, /^gpt-4\.1-mini$/, /^gpt-4o-mini$/];
+const replaced = new Map(); // отключённая модель → замена
+
+async function findReplacement(key, gone) {
+  if (replaced.has(gone)) return replaced.get(gone);
+  const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + key } });
+  const ids = ((await r.json().catch(() => ({}))).data || []).map((m) => m.id).filter((id) => id !== gone && !/-\d{4}-\d{2}-\d{2}$/.test(id));
+  for (const re of REPLACEMENT_PREFERENCE) {
+    const hit = ids.filter((id) => re.test(id)).sort().reverse()[0]; // при нескольких — самая новая версия
+    if (hit) { replaced.set(gone, hit); console.warn('[openai] модель', gone, 'недоступна → беру', hit); return hit; }
+  }
+  return null;
+}
+
+const reasoningModel = (m) => /^(gpt-[5-9]|o\d)/.test(m);
+
+// У моделей с рассуждениями (gpt-5+, o*) часть лимита уходит на рассуждения, поэтому запас токенов большой
 export async function chatJSON({ model, system, user, schema, schemaName = 'result', maxTokens = 4000 }) {
-  model = model || MODEL;
+  model = replaced.get(model || MODEL) || model || MODEL;
   const key = process.env.OPENAI_API_KEY;
   if (!key) { const e = new Error('OPENAI_API_KEY не задан'); e.status = 500; throw e; }
-  const body = {
-    model,
-    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-    response_format: { type: 'json_schema', json_schema: { name: schemaName, strict: true, schema } },
-    max_completion_tokens: maxTokens
-  };
-  if (/^(gpt-5|o\d)/.test(model)) body.reasoning_effort = process.env.OPENAI_REASONING_EFFORT || 'low';
-  else body.temperature = 0.4;
+  let dropReasoning = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const body = {
+      model,
+      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+      response_format: { type: 'json_schema', json_schema: { name: schemaName, strict: true, schema } },
+      max_completion_tokens: maxTokens
+    };
+    if (reasoningModel(model) && !dropReasoning) body.reasoning_effort = process.env.OPENAI_REASONING_EFFORT || 'low';
+    else if (!reasoningModel(model)) body.temperature = 0.4;
 
-  const res = await fetch(OPENAI_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-    body: JSON.stringify(body)
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const e = new Error((data.error && data.error.message) || ('OpenAI HTTP ' + res.status));
-    e.status = 502; throw e;
+    const res = await fetch(OPENAI_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const message = (data.error && data.error.message) || ('OpenAI HTTP ' + res.status);
+      if (MODEL_GONE.test(message)) {
+        const next = await findReplacement(key, model).catch(() => null);
+        if (next && next !== model) { model = next; continue; }
+      }
+      if (/reasoning_effort/i.test(message) && !dropReasoning) { dropReasoning = true; continue; }
+      const e = new Error(message); e.status = 502; throw e;
+    }
+    const choice = data.choices && data.choices[0], msg = choice && choice.message;
+    if (choice && choice.finish_reason === 'length' && !(msg && msg.content)) { const e = new Error('Модель не уложилась в лимит токенов'); e.status = 502; throw e; }
+    if (!msg || msg.refusal) { const e = new Error('Модель отказалась отвечать'); e.status = 502; throw e; }
+    try { return JSON.parse(msg.content); }
+    catch (_) { const e = new Error('Некорректный ответ модели'); e.status = 502; throw e; }
   }
-  const choice = data.choices && data.choices[0], msg = choice && choice.message;
-  if (choice && choice.finish_reason === 'length' && !(msg && msg.content)) { const e = new Error('Модель не уложилась в лимит токенов'); e.status = 502; throw e; }
-  if (!msg || msg.refusal) { const e = new Error('Модель отказалась отвечать'); e.status = 502; throw e; }
-  try { return JSON.parse(msg.content); }
-  catch (_) { const e = new Error('Некорректный ответ модели'); e.status = 502; throw e; }
+  const e = new Error('ИИ сейчас недоступен'); e.status = 502; throw e;
 }
 
 // Проверка, что запрос пришёл от пользователя приложения. Подходит любое из:

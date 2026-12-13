@@ -37,12 +37,22 @@ export function dayStrip(todayK, selectedAgo, pick) {
   return days;
 }
 
-/** Прокрутить ленту к концу (сегодня) — один раз для каждого элемента */
-export const scrollStripToEnd = (el) => {
-  if (el && el.dataset.scrolled !== '1') {
-    el.dataset.scrolled = '1';
-    el.scrollLeft = el.scrollWidth;
-  }
+// Прокрутка ленты дней: запоминаем, где её оставили, и возвращаем после перерисовки — иначе выбор дня
+// «откатывал» ленту. Первый показ — к выбранному дню (по центру), без выбора — к сегодняшнему (вправо).
+// Ставим после раскладки (requestAnimationFrame): пока у ленты нет ширины, прокрутка не срабатывает.
+const stripScroll = {};
+export const clearStripScroll = (key) => { delete stripScroll[key]; };
+export const stripRef = (key) => (el) => {
+  if (!el || el.dataset.strip === key) return;
+  el.dataset.strip = key;
+  el.addEventListener('scroll', () => { stripScroll[key] = el.scrollLeft; }, { passive: true });
+  const place = () => {
+    if (stripScroll[key] != null) { el.scrollLeft = stripScroll[key]; return; }
+    const on = el.querySelector('.cf-day.on');
+    el.scrollLeft = on ? on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2 : el.scrollWidth;
+  };
+  if (el.scrollWidth > el.clientWidth) place();
+  requestAnimationFrame(place);
 };
 
 export function cycleForm(app, where) {
@@ -58,7 +68,7 @@ export function cycleForm(app, where) {
   return {
     showDates: !noCyclePhases(p),
     days: dayStrip(todayK, selectedAgo, pick),
-    daysRef: scrollStripToEnd,
+    daysRef: stripRef(where),
     // «Не знаю» в онбординге подсвечиваем, только если его нажали; в профиле — когда длительность не указана
     lens: PERIOD_LENGTHS.map((n) => {
       const on = p.perLen === n;

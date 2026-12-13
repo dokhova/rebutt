@@ -19,7 +19,7 @@ import { registerComponent, registerPartial, mount } from './core/runtime.js';
 import { initTelegram } from './services/telegram.js';
 import { applyTheme, readTheme } from './services/theme.js';
 import { trackViewport } from './services/viewport.js';
-import { initAnalytics } from './services/analytics.js';
+import { initAnalytics, track } from './services/analytics.js';
 import { preloadImages } from './services/preload.js';
 import { loadLocal } from './services/store.js';
 import App from './app/App.js';
@@ -50,7 +50,8 @@ import addCupsHtml from './templates/partials/add-cups.html?raw';
 import addFoodHtml from './templates/partials/add-food.html?raw';
 import editModalHtml from './templates/partials/edit-modal.html?raw';
 
-initTelegram();
+// через 4 с после запуска — открылось ли на весь экран (если нет — ошибка Telegram в error)
+initTelegram((r) => track('tg_view', r));
 const theme = applyTheme(readTheme()); // до первой отрисовки — без вспышки другой темы
 // нет профиля на устройстве — скорее всего, впереди онбординг: заранее грузим фото первого экрана
 const local = loadLocal();

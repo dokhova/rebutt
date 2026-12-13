@@ -56,7 +56,12 @@ export function onboardingView(app) {
     // рост и вес: только цифры; набрали 3 цифры роста — сразу «Вес»
     bodyInput: {
       h: (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 3); app.setHeight(v); if (v.length === 3) focusInput('w'); },
-      w: (e) => app.setWeight(e.target.value)
+      // вес набран целиком — закрываем клавиатуру: 3 цифры, или 2, если первая 3–9 (30–99 кг; 100+ начинается с 1 или 2)
+      w: (e) => {
+        const v = e.target.value.replace(/\D/g, '').slice(0, 3);
+        app.setWeight(v);
+        if (v.length === 3 || (v.length === 2 && v[0] >= '3')) e.target.blur();
+      }
     },
     // ошибку показываем, когда число набрано целиком (рост — 3 цифры, вес — от 2), а не на первой цифре
     bodyFld: { h: 'ffield' + (badH ? ' invalid' : ''), w: 'ffield' + (badW ? ' invalid' : '') },
