@@ -672,3 +672,16 @@ button.onb-back { background: var(--btn-glass); border: 1px solid var(--line-2);
 .stress-range::-moz-range-track { height: 32px; background: none; }
 .stress-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: 2px; border: 0; border-radius: 14px; background: #FFFFFF; box-shadow: 0 2px 8px rgba(23, 20, 28, .25); }
 .stress-range::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 14px; background: #FFFFFF; box-shadow: 0 2px 8px rgba(23, 20, 28, .25); }
+
+/* ---------- онбординг «О себе»: поля с подписью внутри (как в Aviasales) ----------
+   Подпись лежит в поле; в фокусе или с текстом — уезжает наверх. Пример (placeholder) виден только в фокусе.
+   input идёт перед label — чтобы работал селектор соседа. */
+.ffield { position: relative; height: 58px; border-radius: 18px; background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45); transition: box-shadow .15s, background .15s; }
+.ffield:focus-within { background: rgba(255, 255, 255, .28); box-shadow: inset 0 0 0 2px #FFFFFF; }
+.ffield.invalid { box-shadow: inset 0 0 0 2px #FFD3C7; }
+.ffield input { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 22px 16px 6px; border: 0; border-radius: 18px; background: transparent; outline: none; color: #FFFFFF; font-size: 17px; font-weight: 500; text-shadow: none; }
+.ffield input::placeholder { color: rgba(255, 255, 255, .5); }
+.ffield input:not(:focus)::placeholder { color: transparent; }
+.ffield label { position: absolute; left: 16px; top: 19px; font-size: 16px; line-height: 20px; color: rgba(255, 255, 255, .88); text-shadow: none; pointer-events: none; transition: top .15s, font-size .15s; }
+.ffield input:focus + label, .ffield input:not(:placeholder-shown) + label { top: 8px; font-size: 12px; line-height: 14px; }
+.onb-block .onb-error { color: #FFE7E0; padding: 0 4px; margin-top: -6px; }

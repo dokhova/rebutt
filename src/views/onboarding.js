@@ -1,15 +1,18 @@
 // Онбординг: согласие с документами → о себе → цели → цикл (только для женщин).
 import { LEGAL_DOCS } from '../config.js';
-import { AGE_MIN, AGE_MAX, GOALS } from '../domain/catalog.js';
+import { AGE_MIN, AGE_MAX, GOALS, HEIGHT_MIN, HEIGHT_MAX, WEIGHT_MIN, WEIGHT_MAX } from '../domain/catalog.js';
 import { yearsWord } from '../domain/dates.js';
 import { bodyFieldsView } from './body-fields.js';
 import { cycleForm } from './cycle-form.js';
+import { validHeight, validWeight } from '../domain/profile.js';
 
 export function onboardingView(app) {
   const s = app.state, p = s.profile, step = s.onbStep;
   const flow = app.onboardingFlow(), i = flow.indexOf(step);
   const isLast = i === flow.length - 1;
   const blocked = (step === 'consent' && !s.consent) || (step === 'about' && !(p.name.trim() && p.sex));
+  const badH = p.height != null && String(p.height).length >= 3 && validHeight(p.height) == null;
+  const badW = p.weight != null && String(p.weight).length >= 2 && validWeight(p.weight) == null;
   const legal = (id) => ({ url: LEGAL_DOCS[id].url, open: (e) => app.openLegalDoc(id, 'onboarding', e) });
 
   let nextLabel = isLast ? 'Начать' : 'Дальше';
@@ -41,8 +44,23 @@ export function onboardingView(app) {
     setName: (e) => app.setName(e.target.value),
     sexF: 'gseg' + (p.sex === 'f' ? ' on' : ''),
     sexM: 'gseg' + (p.sex === 'm' ? ' on' : ''),
-    pickF: () => app.setSex('f'),
-    pickM: () => app.setSex('m'),
+    // выбрали пол — курсор сразу в «Имя», если оно пустое
+    pickF: () => { app.setSex('f'); if (!p.name.trim()) focusInput('name'); },
+    pickM: () => { app.setSex('m'); if (!p.name.trim()) focusInput('name'); },
+    inputs: INPUT_REFS,
+    keys: {
+      name: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } },
+      h: (e) => { if (e.key === 'Enter') { e.preventDefault(); focusInput('w'); } },
+      w: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }
+    },
+    // рост и вес: только цифры; набрали 3 цифры роста — сразу «Вес»
+    bodyInput: {
+      h: (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 3); app.setHeight(v); if (v.length === 3) focusInput('w'); },
+      w: (e) => app.setWeight(e.target.value)
+    },
+    // ошибку показываем, когда число набрано целиком (рост — 3 цифры, вес — от 2), а не на первой цифре
+    bodyFld: { h: 'ffield' + (badH ? ' invalid' : ''), w: 'ffield' + (badW ? ' invalid' : '') },
+    bodyError: badH ? 'Рост — от ' + HEIGHT_MIN + ' до ' + HEIGHT_MAX + ' см' : badW ? 'Вес — от ' + WEIGHT_MIN + ' до ' + WEIGHT_MAX + ' кг' : '',
     ageLabel: p.age + ' ' + yearsWord(p.age),
     ages: Array.from({ length: AGE_MAX - AGE_MIN + 1 }, (_, k) => {
       const n = AGE_MIN + k;
@@ -65,6 +83,11 @@ export function onboardingView(app) {
     cf: cycleForm(app, 'onboarding')
   };
 }
+
+// поля шага «О себе»: ссылки на элементы, чтобы переводить фокус дальше
+const INPUT_EL = {};
+const INPUT_REFS = Object.fromEntries(['name', 'h', 'w'].map((k) => [k, (el) => { if (el) INPUT_EL[k] = el; }]));
+const focusInput = (k) => { const el = INPUT_EL[k]; if (el && el.isConnected) el.focus(); };
 
 /** Первый экран (приветствие): заголовок в две строки, короткое описание, кнопка */
 const WELCOME = {
