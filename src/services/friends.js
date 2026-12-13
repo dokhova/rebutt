@@ -23,4 +23,5 @@ export const removeFriend = (today, userId) => call('remove', today, { userId })
 export const leaveFriends = (today) => call('leave', today);
 
 /** Ссылка-приглашение: открывает мини-апп сразу, метка f_<код> */
-export const inviteLink = (code) => 'https://t.me/' + BOT_USERNAME + '?startapp=f_' + code;
+// mode=fullscreen — Telegram сразу открывает мини-апп на весь экран (без шторки)
+export const inviteLink = (code) => 'https://t.me/' + BOT_USERNAME + '?startapp=f_' + code + '&mode=fullscreen';

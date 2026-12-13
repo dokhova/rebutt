@@ -46,7 +46,7 @@ const appUrl = (req) => (process.env.MINIAPP_URL || ('https://' + (req.headers['
 // кнопка — прямая ссылка t.me/<бот>?startapp: так мини-апп открывается сразу на всю высоту, а не шторкой
 const BOT_USERNAME = process.env.BOT_USERNAME || 'Rebutt_bot';
 const openButton = (req) => (BOT_USERNAME
-  ? { text: 'Открыть rebutt', url: 'https://t.me/' + BOT_USERNAME + '?startapp=bot_friends' }
+  ? { text: 'Открыть rebutt', url: 'https://t.me/' + BOT_USERNAME + '?startapp=bot_friends&mode=fullscreen' }
   : { text: 'Открыть rebutt', web_app: { url: appUrl(req) } });
 const botMessage = (req, chatId, text) => (chatId
   ? tg('sendMessage', { chat_id: chatId, text, reply_markup: { inline_keyboard: [[openButton(req)]] } })
