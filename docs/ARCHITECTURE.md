@@ -72,6 +72,8 @@ api/                           серверные функции Vercel (Node)
   meal-image.js                картинка блюда по описанию (OpenAI Images, OPENAI_IMAGE_MODEL), когда фото нет
   auth/telegram.js             вход по Telegram-аккаунту
   friends.js                   трекинг с друзьями: группа, вход по ссылке, напоминания (только серверу видны записи друзей)
+  tribute-webhook.js           оплата через Tribute: покупка «30 дней» → premium.premium_until (+30 дней), возврат → −30; журнал tribute_events
+  _lib/tribute.js              подпись trbt-signature (HMAC-SHA256 тела, ключ TRIBUTE_API_KEY), разбор событий, расчёт срока
   bot.js                       вебхук бота: приветствие на /start (public/bot/welcome-loop.mp4 + кнопка «Старт»); ?setup=<токен> — подключить вебхук
   health.js                    диагностика настроек
 public/
