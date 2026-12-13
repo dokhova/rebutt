@@ -10,7 +10,8 @@ export default async function handler(req, res) {
     supabase_url: has('SUPABASE_URL'),
     supabase_anon_key: has('SUPABASE_ANON_KEY'),
     supabase_secret_key: !!process.env.SUPABASE_SECRET_KEY,
-    telegram_bot_token: !!process.env.TELEGRAM_BOT_TOKEN
+    telegram_bot_token: !!process.env.TELEGRAM_BOT_TOKEN,
+    tribute_api_key: !!process.env.TRIBUTE_API_KEY
   };
 
   if (req.query && req.query.openai && out.openai_api_key) {
