@@ -7,7 +7,7 @@ import { mealSummary, mealTint } from '../domain/meal.js';
 import { parseKey, addDays, dayMonth, WEEKDAYS_SHORT, WEEKDAYS_FULL } from '../domain/dates.js';
 import { gutScore, weekComfort, toneOf, fiberOf, waterOf, hasData } from '../domain/score.js';
 import { suggestionsFor, suggestionsFromHistory, litres } from '../domain/suggestions.js';
-import { cycleDay, cycleHint, isPeriodDay } from '../domain/cycle.js';
+import { cycleDay, cycleHint, isPeriodDay, unpredictable } from '../domain/cycle.js';
 import { DEMO_TIP_CALM } from '../domain/demo.js';
 import { friendsHomeView } from './friends.js';
 
@@ -148,7 +148,7 @@ function tipsOf(s, day, sc, tone, isToday, todayK, opts) {
 
 /** Строка о цикле — только в окна месячных/овуляции (беременность и менопауза — без блока) */
 function cycleCard(p, day, cd) {
-  const hint = p.cycle ? cycleHint(cd, p.len, p.coc, isPeriodDay(p, day, cd)) : null;
+  const hint = p.cycle ? cycleHint(cd, p.len, p.coc, isPeriodDay(p, day, cd), unpredictable(p)) : null;
   return { showCycle: !!hint, cycle: hint ? { title: hint[0], text: hint[1] } : null };
 }
 

@@ -1,0 +1,27 @@
+<!-- «Твой цикл»: онбординг (шаг «Цикл») и профиль (экран «Твой цикл»). Значения — cf из src/views/cycle-form.js.
+     За первым блоком — тот же 3D-кишечник, что на главной (.hero-gut); блок с датой — стеклянный, чтобы его было видно. -->
+<sc-if value="{{cf.showDates}}">
+  <div class="cf-wrap">
+    <div class="hero-gut" aria-hidden="true"></div>
+    <div class="gcard g-glass gblock cf-block">
+      <div class="cf-q">Когда начались последние месячные?</div>
+      <div class="cf-days" ref="{{cf.daysRef}}">
+        <sc-for list="{{cf.days}}" as="d"><button class="{{d.cls}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" onClick="{{d.pick}}"><span class="cf-wd">{{d.wd}}</span><span class="cf-n">{{d.num}}</span></button></sc-for>
+      </div>
+    </div>
+    <div class="gcard g-moss gblock cf-block">
+      <div class="cf-q">Сколько дней длятся?</div>
+      <div class="cf-row"><sc-for list="{{cf.lens}}" as="l"><button class="{{l.cls}}" aria-pressed="{{l.on}}" onClick="{{l.pick}}">{{l.label}}</button></sc-for></div>
+      <sc-if value="{{cf.showUsual}}">
+        <div class="cf-q">Цикл обычно</div>
+        <div class="cf-row"><sc-for list="{{cf.usual}}" as="u"><button class="{{u.cls}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.label}}</button></sc-for></div>
+      </sc-if>
+    </div>
+  </div>
+</sc-if>
+<div class="cf-caption">Если актуально</div>
+<div class="cf-tiles">
+  <sc-for list="{{cf.options}}" as="o">
+    <button class="{{o.cls}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}"><span class="cf-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{o.icon}}"></path></svg></span><span>{{o.label}}</span></button>
+  </sc-for>
+</div>

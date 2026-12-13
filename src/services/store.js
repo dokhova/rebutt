@@ -92,6 +92,9 @@ function profileToRow(p, todayK) {
     pregnant: !!p.pregnant,
     coc: !!p.coc,
     menopause: !!p.menopause,
+    breastfeeding: !!p.feeding,
+    cycle_irregular: !!p.irregular,
+    period_length: p.perLen || null,
     reminder_am: !!p.am,
     reminder_pm: !!p.pm,
     onboarded_at: p.onboardedAt || null,
@@ -116,6 +119,9 @@ function rowToProfile(r, todayK) {
     pregnant: !!r.pregnant,
     coc: !!r.coc,
     menopause: !!r.menopause,
+    feeding: !!r.breastfeeding,
+    irregular: !!r.cycle_irregular,
+    perLen: r.period_length || null,
     am: !!r.reminder_am,
     pm: !!r.reminder_pm,
     onboardedAt: r.onboarded_at,
@@ -187,7 +193,7 @@ async function withUser(fn) {
 }
 
 // колонки из поздних миграций: если миграция ещё не применена, сохраняем профиль без них
-const OPTIONAL_PROFILE_COLUMNS = ['height_cm', 'weight_kg', 'menopause', 'cycle_last_approx'];
+const OPTIONAL_PROFILE_COLUMNS = ['height_cm', 'weight_kg', 'menopause', 'cycle_last_approx', 'period_length', 'cycle_irregular', 'breastfeeding'];
 
 export const saveProfile = (p, todayK) =>
   withUser(async (u) => {

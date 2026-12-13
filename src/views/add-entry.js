@@ -10,7 +10,8 @@ import { litres } from '../domain/suggestions.js';
 import { mealCard } from './meal-card.js';
 import { dayMonth, addDays, parseKey, WEEKDAYS_FULL } from '../domain/dates.js';
 import { gutScore } from '../domain/score.js';
-import { cycleDay } from '../domain/cycle.js';
+import { cycleDay, periodLen } from '../domain/cycle.js';
+import { dayStrip, scrollStripToEnd, STRIP_DAYS } from './cycle-form.js';
 import { noCyclePhases } from '../domain/profile.js';
 import { draftSections } from '../domain/draft.js';
 import { isAndroid } from '../services/telegram.js';
@@ -24,7 +25,6 @@ export function addEntryView(app) {
   const isToday = dayK === todayK;
   const today = app.day(dayK);
   const scoreNow = gutScore(today), scorePreview = gutScore(app.draftDay(today).day);
-  const seg = (on) => 'seg' + (on ? ' on' : '');
 
   const { stool: stoolFilled, food: foodFilled, water: waterFilled } = draftSections(f);
   const sheet = s.addSheet || 'all';
@@ -49,10 +49,8 @@ export function addEntryView(app) {
 
     ...stoolBlockView(app, 'form'),
 
-    // что ещё влияет: месячные (если включён цикл) и стресс тремя кнопками
-    periodOn: f.period === 'yes',
-    periodSwitch: 'gswitch' + (f.period === 'yes' ? ' on' : ''),
-    togglePeriod: () => app.setPeriodMark('yes'),
+    // что ещё влияет: день цикла с карандашом (если включён цикл) и стресс ползунком
+    cycleRow: cycleRow(app, p, todayK),
 
     // стаканы: тап по стакану n — за день n × 250 мл
     cups: Array.from({ length: CUPS }, (_, i) => ({
@@ -75,12 +73,6 @@ export function addEntryView(app) {
 
 
     cycleEnabled: p.cycle && !noCyclePhases(p),
-    cycleDayKnown: cycleDay(p, dayK, todayK) > 0 && !p.lastApprox,
-    cycleDay: cycleDay(p, dayK, todayK),
-    periodNo: seg(f.period === 'no'),
-    periodYes: seg(f.period === 'yes'),
-    setPeriodNo: () => app.setPeriodMark('no'),
-    setPeriodYes: () => app.setPeriodMark('yes'),
 
     food: { pick: f.food === 'pick', scan: f.food === 'scan', done: f.food === 'done' },
     photo: f.photo,
@@ -126,4 +118,19 @@ function dayLabel(k, todayK) {
   if (k === todayK) return 'Сегодня, ' + dayMonth(k);
   if (k === addDays(todayK, -1)) return 'Вчера, ' + dayMonth(k);
   return WEEKDAYS_FULL[parseKey(k).getDay()] + ', ' + dayMonth(k);
+}
+
+/** Строка цикла в записи: «Месячные · 2-й день» / «Цикл · 9-й день»; карандаш раскрывает ленту дней (App.pickPeriodStartFromEntry) */
+function cycleRow(app, p, todayK) {
+  const cd = cycleDay(p, todayK, todayK), open = !!app.state.cycleEdit;
+  const ago = cd && !p.lastApprox && p.lastAgo < STRIP_DAYS ? p.lastAgo : -1;
+  return {
+    title: cd && cd <= periodLen(p) ? 'Месячные' : 'Цикл',
+    sub: !cd ? 'укажи начало' : (p.lastApprox ? '≈ ' : '') + cd + '-й день',
+    open,
+    pencilCls: 'pencil-btn' + (open ? ' on' : ''),
+    toggle: () => app.toggleCycleEdit(),
+    days: open ? dayStrip(todayK, ago, (a) => app.pickPeriodStartFromEntry(a)) : [],
+    daysRef: scrollStripToEnd
+  };
 }

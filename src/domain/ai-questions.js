@@ -6,7 +6,7 @@
 import { AI_SUGGESTED_QUESTIONS, SYMPTOM_OK } from './catalog.js';
 import { weekComfort, fiberOf } from './score.js';
 import { dailyTargets } from './targets.js';
-import { cycleDay, cycleHint, isPeriodDay } from './cycle.js';
+import { cycleDay, cycleHint, isPeriodDay, unpredictable } from './cycle.js';
 
 const MAX = 3;
 const WEEK = 7;
@@ -68,7 +68,7 @@ export function aiQuestions(profile, log, todayK, addDays) {
   // 5. Цикл: сейчас «окно», когда он может влиять
   const cd = cycleDay(profile, todayK, todayK);
   const today = log[todayK] || { gut: [], meals: [], period: false, water: 0 };
-  if (profile.cycle && cycleHint(cd, profile.len, profile.coc, isPeriodDay(profile, today, cd))) add('Как цикл сейчас влияет на мой стул?');
+  if (profile.cycle && cycleHint(cd, profile.len, profile.coc, isPeriodDay(profile, today, cd), unpredictable(profile))) add('Как цикл сейчас влияет на мой стул?');
 
   // 6. Частое блюдо — как оно на меня действует
   const meals = days.flatMap((d) => d.meals || []);

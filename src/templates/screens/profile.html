@@ -3,10 +3,19 @@
      Тема — переключатель в шапке главной, здесь её нет. -->
 <div class="topbar">
   <button class="icon-btn glass" onClick="{{back}}" aria-label="Назад"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
-  <div class="topbar-title">Профиль</div>
+  <div class="topbar-title">{{topTitle}}</div>
   <span class="topbar-spacer"></span>
 </div>
 
+<!-- «Твой цикл»: тот же блок, что в онбординге (partials/cycle-form.html) + переключатель «Учитывать цикл» -->
+<sc-if value="{{cyclePage}}">
+  <div class="cycle-page fade-in">
+    <div class="cycle-page-head"><h1 class="title">Твой цикл</h1><button class="{{cycleSwitch}}" onClick="{{toggleCycle}}" role="switch" aria-checked="{{cycleOn}}" aria-label="Учитывать цикл"></button></div>
+    <sc-if value="{{cycleOn}}"><sc-include name="cycle-form"></sc-include></sc-if>
+  </div>
+</sc-if>
+
+<sc-if value="{{settingsPage}}">
 <div class="profile-head">
   <div class="avatar-lg"><sc-if value="{{avatarUrl}}"><img src="{{avatarUrl}}" alt=""></sc-if><sc-if value="{{noAvatar}}">{{initial}}</sc-if></div>
   <div class="profile-name nowrap">{{displayName}}</div>
@@ -31,27 +40,11 @@
   </div>
 </div>
 
+<!-- Цикл (только для женщин): одна плашка → экран «Твой цикл» (ниже, cyclePage) -->
 <sc-if value="{{isFemale}}">
   <div class="settings">
     <div class="caption">Цикл</div>
-    <div class="card list settings-card">
-      <div class="list-row"><span>Учитывать цикл</span><button class="{{cycleSwitch}}" onClick="{{toggleCycle}}" role="switch" aria-checked="{{cycleOn}}" aria-label="Учитывать цикл"></button></div>
-      <sc-if value="{{cycleOn}}">
-        <button class="list-row link cycle-day-row" onClick="{{toggleCycleCal}}" aria-expanded="{{cycleCalOpen}}">
-          <span class="cycle-day-label"><span>День цикла: <strong class="num">{{cycleDayValue}}</strong></span><span class="hint">{{cycleStartLabel}}</span></span>
-          <svg class="{{cycleCalChevron}}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
-        </button>
-        <sc-if value="{{cycleCalOpen}}">
-          <div class="pc-wrap fade-in">
-            <sc-if value="{{showCycleDates}}"><sc-include name="period-steps"></sc-include></sc-if>
-            <div class="ps-row"><span class="ps-q">Длина цикла</span><div class="controls"><button class="round-btn" onClick="{{lenMinus}}" aria-label="Короче">−</button><span class="control-value wide num">{{cycleLen}} дн.</span><button class="round-btn" onClick="{{lenPlus}}" aria-label="Длиннее">+</button></div></div>
-            <div class="ps-q">Если актуально</div>
-            <div class="chips"><sc-for list="{{cycleOptions}}" as="o"><button class="{{o.cls}}" aria-pressed="{{o.on}}" onClick="{{o.toggle}}">{{o.label}}</button></sc-for></div>
-            <button class="pc-help" onClick="{{info.cycle}}">Как считать день цикла?</button>
-          </div>
-        </sc-if>
-      </sc-if>
-    </div>
+    <button class="gcard g-lav cycle-plate" onClick="{{openCycle}}"><span class="cycle-plate-title">Твой цикл</span><span class="cycle-plate-value">{{cyclePlate}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></button>
   </div>
 </sc-if>
 
@@ -85,3 +78,4 @@
 
 <button class="danger-btn" onClick="{{deleteAll}}">Удалить все данные</button>
 <div class="version">{{appName}} · версия {{version}}</div>
+</sc-if>

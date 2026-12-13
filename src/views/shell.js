@@ -53,7 +53,8 @@ export function shellView(app, screen, edit = null) {
     ...friendsModalView(app),
 
     toast: s.toast,
-    hasToast: !!s.toast
+    hasToast: !!s.toast,
+    tapToast: () => app.tapToast()
   };
 }
 

@@ -1,0 +1,7 @@
+<!-- Стресс ползунком: 5 шагов (Нет … Очень высокий), в базе 0–10 — App.STRESS_STEPS. Значения: stress из src/views/stool-block.js -->
+<div class="grow stack stress">
+  <div class="stress-head"><span>Стресс</span><span class="{{stress.labelCls}}">{{stress.label}}</span></div>
+  <div class="{{stress.trackCls}}" style="{{stress.fillStyle}}">
+    <input class="stress-range" type="range" min="0" max="4" step="1" value="{{stress.step}}" onInput="{{stress.set}}" onChange="{{stress.set}}" onClick="{{stress.set}}" aria-label="Стресс" aria-valuetext="{{stress.label}}">
+  </div>
+</div>
