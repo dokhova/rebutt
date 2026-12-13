@@ -46,6 +46,8 @@ function ensureFullscreen(app, onResult) {
   }
   attempt();
   FULLSCREEN_RETRY_MS.forEach((ms) => setTimeout(attempt, ms));
+  // ещё одна попытка — на первом касании (iOS может ждать действия пользователя); один раз, чтобы не дёргать экран
+  if (typeof document !== 'undefined') document.addEventListener('pointerdown', attempt, { once: true, capture: true });
   if (onResult) setTimeout(() => onResult({ fullscreen: !!app.isFullscreen, expanded: !!app.isExpanded, error }), FULLSCREEN_WINDOW_MS);
 }
 

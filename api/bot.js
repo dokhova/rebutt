@@ -70,7 +70,7 @@ const miniAppUrl = (req) => (process.env.MINIAPP_URL || origin(req)).replace(/\/
  */
 const BOT_USERNAME = process.env.BOT_USERNAME || 'Rebutt_bot';
 const startButton = (req) => (BOT_USERNAME
-  ? { text: START_BUTTON, url: 'https://t.me/' + BOT_USERNAME + '?startapp=bot_start' }
+  ? { text: START_BUTTON, url: 'https://t.me/' + BOT_USERNAME + '?startapp=bot_start&mode=fullscreen' }
   : { text: START_BUTTON, web_app: { url: miniAppUrl(req) } });
 
 /** https://www.rebutt.app — адрес, на котором открыли функцию */
