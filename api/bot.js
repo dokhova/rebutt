@@ -22,6 +22,7 @@ const WELCOME = [
 ].join('\n');
 
 const START_BUTTON = 'Старт';
+const MENU_BUTTON = 'Открыть';
 const WELCOME_VIDEO = '/bot/welcome-loop.mp4';
 const WELCOME_PHOTO = '/bot/welcome-3.jpg';
 /** Ключ в bot_settings: file_id привязан к файлу — поменяли файл, меняем и ключ */
@@ -69,9 +70,17 @@ const miniAppUrl = (req) => (process.env.MINIAPP_URL || origin(req)).replace(/\/
  * на всю высоту. Кнопка web_app внутри сообщения открывает его шторкой на полэкрана (на iOS — не всегда раскрывается).
  */
 const BOT_USERNAME = process.env.BOT_USERNAME || 'Rebutt_bot';
+const appLink = (from) => 'https://t.me/' + BOT_USERNAME + '?startapp=' + from + '&mode=fullscreen';
 const startButton = (req) => (BOT_USERNAME
-  ? { text: START_BUTTON, url: 'https://t.me/' + BOT_USERNAME + '?startapp=bot_start&mode=fullscreen' }
+  ? { text: START_BUTTON, url: appLink('bot_start') }
   : { text: START_BUTTON, web_app: { url: miniAppUrl(req) } });
+
+/**
+ * Кнопка меню слева от поля ввода. Из BotFather она открывает адрес приложения напрямую — без режима, шторкой.
+ * Bot API разрешает вместо адреса ссылку t.me на мини-апп бота: тогда Telegram открывает его как по этой ссылке,
+ * то есть с mode=fullscreen. Ставим для чата, где нажали /start; общая кнопка в BotFather не меняется.
+ */
+export const menuButton = () => ({ type: 'web_app', text: MENU_BUTTON, web_app: { url: appLink('menu') } });
 
 /** https://www.rebutt.app — адрес, на котором открыли функцию */
 function origin(req) {
@@ -130,6 +139,10 @@ export default async function handler(req, res) {
       const message = { chat_id: msg.chat.id, caption: WELCOME, parse_mode: 'HTML', reply_markup: keyboard };
       const videoFields = { ...message, width: 1280, height: 720, duration: 12 };
       const startedAt = Date.now();
+      if (BOT_USERNAME) {
+        const menu = await tg(token, 'setChatMenuButton', { chat_id: msg.chat.id, menu_button: menuButton() });
+        if (!menu.ok) console.error('bot: кнопка меню не обновлена', menu.description);
+      }
       // пока видео идёт, в чате виден статус отправки
       await tg(token, 'sendChatAction', { chat_id: msg.chat.id, action: 'upload_video' });
       const cached = await readVideoId();
