@@ -12,10 +12,8 @@
     <div class="gcard g-moss gblock cf-block">
       <div class="cf-q">Сколько дней длятся?</div>
       <div class="cf-row"><sc-for list="{{cf.lens}}" as="l"><button class="{{l.cls}}" aria-pressed="{{l.on}}" onClick="{{l.pick}}">{{l.label}}</button></sc-for></div>
-      <sc-if value="{{cf.showUsual}}">
-        <div class="cf-q">Цикл обычно</div>
-        <div class="cf-row"><sc-for list="{{cf.usual}}" as="u"><button class="{{u.cls}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.label}}</button></sc-for></div>
-      </sc-if>
+      <div class="cf-q">Цикл обычно</div>
+      <div class="cf-row"><sc-for list="{{cf.usual}}" as="u"><button class="{{u.cls}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.label}}</button></sc-for></div>
     </div>
   </div>
 </sc-if>

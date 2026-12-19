@@ -146,6 +146,7 @@ export default class App extends Component {
       onbStep: 'consent', consent: false,
       onbPeriodPicked: false, // в онбординге выбрали день начала месячных
       onbPerLenPicked: false, // в онбординге ответили «сколько длятся»
+      onbCycleLenPicked: false, // в онбординге выбрали длину цикла
       cycleCal: false,        // в профиле раскрыт календарь «Когда начались месячные»
       cyclePage: false,       // профиль: открыт экран «Твой цикл»
       cycleEdit: false,       // запись: раскрыта лента дней под карандашом
@@ -677,9 +678,10 @@ export default class App extends Component {
     if (label === 'Разный') this.updateProfile({ irregular: !this.state.profile.irregular }, 'cycle_irregular');
     else {
       const len = (CYCLE_LEN_BUCKETS.find(([l]) => l === label) || [])[1];
+      if (len && this.state.screen === 'onboarding') this.setState({ onbCycleLenPicked: true });
       if (len) this.updateProfile({ len, irregular: false }, 'cycle_length');
     }
-    track('cycle_bucket_set', { value: label });
+    track('cycle_bucket_set', { value: label, screen: this.state.screen });
   }
 
   toggleDocs() { this.setState({ docsOpen: !this.state.docsOpen }); }
@@ -753,6 +755,7 @@ export default class App extends Component {
     this.onboardingStartedAt = Date.now();
     this.draftPhotoPending = false;
     this.setState({
+      onbPeriodPicked: false, onbPerLenPicked: false, onbCycleLenPicked: false,
       screen: 'onboarding', onbStep: 'consent', consent: false, legal: null, assistant: false, mealEdit: null, entryEdit: null, waterEdit: null, chat: [],
       profile: blankProfile(), log: {}, form: blankForm(), insights: null, friends: null, friendsModal: null
     });

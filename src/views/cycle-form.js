@@ -63,7 +63,8 @@ export function cycleForm(app, where) {
   const selectedAgo = known && p.lastAgo < STRIP_DAYS ? p.lastAgo : -1;
   const pick = inProfile ? (ago) => app.setPeriodStart(ago, 'profile') : (ago) => app.pickPeriodStart(ago);
   const chip = (on) => 'cf-chip' + (on ? ' on' : '');
-  const usualOn = p.irregular ? 'Разный' : lenBucket(p.len);
+  // в онбординге длину подсвечиваем, только если её выбрали (28 дней по умолчанию — заглушка)
+  const usualOn = p.irregular ? 'Разный' : (inProfile || s.onbCycleLenPicked) ? lenBucket(p.len) : null;
 
   return {
     showDates: !noCyclePhases(p),
@@ -77,8 +78,7 @@ export function cycleForm(app, where) {
       const on = !p.perLen && (inProfile || !!s.onbPerLenPicked);
       return { label: 'Не знаю', on, cls: chip(on), pick: () => app.setPeriodLength(null) };
     })()]),
-    // «Цикл обычно» — только в профиле: в онбординге не спрашиваем, длина уточняется по отметкам
-    showUsual: inProfile,
+    // «Цикл обычно»: необязательный ответ, дальше длина уточняется по отметкам
     usual: CYCLE_LEN_BUCKETS.map(([label]) => label).concat(['Разный']).map((label) => {
       const on = usualOn === label;
       return { label, on, cls: chip(on), pick: () => app.setCycleBucket(label) };
