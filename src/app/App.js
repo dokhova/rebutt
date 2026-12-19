@@ -30,7 +30,7 @@ import { newCycleStartAgo, cycleStarts, learnedLength, CYCLE_LEN_BUCKETS } from 
 import { clearStripScroll } from '../views/cycle-form.js';
 import { loadLegalHtml, legalIdByHref } from '../services/legal.js';
 import { applyTheme, readTheme, saveTheme } from '../services/theme.js';
-import { supabase, signOut } from '../services/supabase.js';
+import { supabase, signOut, touchTelegram } from '../services/supabase.js';
 import { VIEWS, shellView } from '../views/index.js';
 
 const LS_INSIGHTS = 'gt_insights';
@@ -246,6 +246,9 @@ export default class App extends Component {
     const p = patch.profile || s.profile;
     if (p.onboardedAt) setPersonProps(profileTraits(p));
     this.maybeJoinFromLink();
+    touchTelegram();
+    // «Записать» в напоминании бота (startapp=remind) — сразу открываем «+»
+    if (telegramStartParam() === 'remind' && p.onboardedAt && this.state.screen === 'today' && !this.state.addSheet) this.openAddSheet('reminder');
   }
 
   /** Фото блюд с устройства (IndexedDB) — в записи; на сервере они тоже есть, но так быстрее и работает без сети */
@@ -559,6 +562,7 @@ export default class App extends Component {
     // Открыли прямой ссылкой (без /start) — бот не может писать. Просим разрешение сразу после «Начать».
     requestBotWriteAccess().then((allowed) => {
       if (allowed != null) track('bot_write_access', { allowed });
+      touchTelegram();
     });
     // пришли по приглашению друга — входим в группу сразу после онбординга
     this.maybeJoinFromLink();
