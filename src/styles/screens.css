@@ -626,10 +626,11 @@ button.onb-back { background: var(--btn-glass); border: 1px solid var(--line-2);
 .cf-block { gap: 12px; padding: 16px; }
 .cf-q { font-size: 16px; line-height: 1.3; font-weight: 600; }
 /* лента дней: сегодня справа, листается влево */
-.cf-days { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.cf-days { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .cf-days::-webkit-scrollbar { display: none; }
 .cf-day, .cf-chip { border: 0; color: #FFFFFF; text-shadow: none; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); }
-.cf-day { flex: 0 0 44px; height: 60px; padding: 0; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+/* ровно 7 целых дней в ширину блока; прокрутка останавливается на границе дня — крайний не обрезается */
+.cf-day { flex: 0 0 calc((100% - 36px) / 7); min-width: 0; scroll-snap-align: start; height: 60px; padding: 0; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .cf-wd { font-size: 11px; line-height: 1; opacity: .85; }
 .cf-n { font-family: var(--font-dot); font-weight: 800; font-size: 18px; line-height: 1; }
 .cf-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -655,7 +656,6 @@ button.onb-back { background: var(--btn-glass); border: 1px solid var(--line-2);
 /* запись: карандаш у строки цикла и лента дней внутри блока */
 .pencil-btn { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 18px; color: #FFFFFF; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); }
 .pencil-btn.on { background: rgba(211, 250, 157, .22); box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
-.grows .cf-days { margin: 0 -2px; padding: 0 2px 2px; }
 
 /* стресс ползунком: дорожка с лаймовой заливкой до центра бегунка (--fill), нативный range поверх; пока не отмечен — бегунок бледный */
 .stress-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
