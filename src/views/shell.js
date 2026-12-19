@@ -1,6 +1,7 @@
 // Общая оболочка: контейнер экрана, нижнее меню, тост. Значения нужны на всех экранах.
 import { APP_NAME } from '../config.js';
 import { SOURCES, infoCards } from '../domain/sources.js';
+import { tipSources } from './today.js';
 import { dailyTargets } from '../domain/targets.js';
 import { friendsModalView } from './friends.js';
 
@@ -66,7 +67,7 @@ function infoCardView(app) {
     showInfo: !!cards,
     infoBlocks: (cards || []).map((c) => ({
       ...c,
-      links: c.sources.map((id) => ({ ...SOURCES[id], open: (e) => app.openSource(id, SOURCES[id].url, e) }))
+      links: [...new Set([...(topic === 'tips' ? tipSources(app) : []), ...c.sources])].map((id) => ({ ...SOURCES[id], open: (e) => app.openSource(id, SOURCES[id].url, e) }))
     })),
     closeInfo: () => app.closeInfo()
   };

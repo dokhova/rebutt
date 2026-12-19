@@ -122,29 +122,6 @@ test('клетчатка и жидкость за день', () => {
   assert.equal(litres(2000), '2');
 });
 
-test('подсказки: твёрдый стул → вода, клетчатка, прогулка', () => {
-  const d = dw([g(2)], [{ fiber: 4 }], 500);
-  const ids = suggestionsFor(d, gutScore(d)).map((x) => x.id);
-  assert.deepEqual(ids, ['water', 'fiber', 'walk']);
-});
-
-test('подсказки: не больше трёх и без повторов', () => {
-  const d = dw([{ ...g(7, ['Вздутие', 'Боль']), stress: 8 }], [], 0);
-  const list = suggestionsFor(d, gutScore(d));
-  assert.ok(list.length <= 3);
-  assert.equal(new Set(list.map((x) => x.id)).size, list.length);
-});
-
-test('подсказки: ровный день без пробелов — «можно ничего не менять»', () => {
-  const d = dw([g(4)], [{ fiber: 20 }], 1800);
-  assert.deepEqual(suggestionsFor(d, gutScore(d)).map((x) => x.id), ['keep']);
-});
-
-test('подсказки: тон бережный — без «надо» и «нужно»', () => {
-  const d = dw([{ ...g(1, ['Боль', 'Вздутие']), stress: 9 }], [], 0);
-  for (const s of suggestionsFor(d, gutScore(d))) assert.ok(!/(^|[^а-яё])(надо|нужно|должн)/i.test(s.title + ' ' + s.text), s.title);
-});
-
 
 // ---------- рост, вес, личные ориентиры, контекст ИИ ----------
 import { dailyTargets } from '../src/domain/targets.js';
@@ -184,34 +161,6 @@ test('у каждой карточки «?» есть источник со сс
       for (const id of c.sources) assert.match(SOURCES[id].url, /^https:\/\//, id);
     }
   }
-});
-
-test('подсказки: без советов, у которых нет доказательной базы', () => {
-  const days = [dw([g(1, ['Боль', 'Вздутие'])], [], 0), dw([g(7, ['Газы', 'Тяжесть'])], [{ fiber: 2 }], 300), dw([{ ...g(0), stress: 9 }], [], 0)];
-  for (const d of days) {
-    for (const goals of [[], ['stool', 'bloat', 'food', 'weight']]) {
-      for (const s of suggestionsFor(d, gutScore(d), { goals })) {
-        assert.ok(!/детокс|чистк|голода|бад|пробиот|клизм|трав|банан|тёпл/i.test(s.title + ' ' + s.text), s.title + ' — ' + s.text);
-      }
-    }
-  }
-});
-
-test('подсказки учитывают личный ориентир воды', () => {
-  const d = dw([g(4)], [{ fiber: 20 }], 1500);
-  assert.deepEqual(suggestionsFor(d, gutScore(d), { targets: { waterMl: 1600, fiberG: 25 } }).map((x) => x.id), ['keep']);
-  assert.deepEqual(suggestionsFor(d, gutScore(d), { targets: { waterMl: 3500, fiberG: 25 } }).map((x) => x.id), ['water']);
-});
-
-test('подсказки учитывают цели: «реакция на еду» без блюд — сфотографировать еду', () => {
-  const d = dw([g(4)], [], 1800);
-  assert.ok(suggestionsFor(d, gutScore(d), { goals: ['food'] }).some((x) => x.id === 'photo'));
-  assert.ok(!suggestionsFor(d, gutScore(d), {}).some((x) => x.id === 'photo'));
-});
-
-test('подсказки: цель «Похудеть» не добавляет советов про калории', () => {
-  const d = dw([g(4)], [{ fiber: 20 }], 1800);
-  for (const s of suggestionsFor(d, gutScore(d), { goals: ['weight'] })) assert.ok(!/калори|похуд|вес/i.test(s.title + ' ' + s.text), s.title);
 });
 
 test('контекст ИИ: рост, вес, цели, свои слова и ориентиры', () => {
@@ -309,28 +258,6 @@ test('процент: разряды выровнены вправо, клетк
   assert.deepEqual(blendGlyph('', '8', 1).flat().filter((a) => a === 1).length, 17);
 });
 
-// ---------- подсказки на пустой день по прошлым дням ----------
-import { suggestionsFromHistory } from '../src/domain/suggestions.js';
-
-test('подсказки без записей сегодня: по прошлым дням и целям', () => {
-  const opts = (goals = []) => ({ addDays, goals, targets: { waterMl: 2000, fiberG: 25 } });
-  // ничего нет и целей нет — пусто (на экране будет приглашение)
-  assert.deepEqual(suggestionsFromHistory({}, '2026-10-31', opts()), []);
-  // цель «реакция на еду» — подсказка про фото даже без записей
-  assert.equal(suggestionsFromHistory({}, '2026-10-31', opts(['food']))[0].id, 'photo');
-  // два твёрдых дня из трёх и мало воды — вода первой
-  const log = {
-    '2026-10-30': day([g(2)]),
-    '2026-10-29': day([g(1)]),
-    '2026-10-28': { ...day([g(4)]), water: 750 },
-    '2026-10-31': day([g(7)]) // сам день не учитывается
-  };
-  const ids = suggestionsFromHistory(log, '2026-10-31', opts()).map((x) => x.id);
-  assert.equal(ids[0], 'water');
-  assert.ok(ids.includes('walk'));
-  assert.ok(!ids.includes('sip'));
-});
-
 // ---------- «Комфорт за 7 дней» ----------
 import { weekComfort } from '../src/domain/score.js';
 
@@ -410,4 +337,84 @@ test('цикл: длина по отметкам начала', () => {
   assert.equal(lenBucket(24), 'до 25');
   assert.equal(lenBucket(28), '26–30');
   assert.equal(lenBucket(33), '31+');
+});
+
+// ---------- «Что может помочь»: советы из записей ----------
+import { SOURCES as TIP_SOURCES } from '../src/domain/sources.js';
+const T = '2026-12-19';
+const tg = (type, sym = [], time = '15:00', stress) => ({ id: 'x', time, type, sym, stress });
+const tm = (name, time = '13:00') => ({ id: 'm', time, name, fiber: 5 });
+const ids = (log, p, k = T) => suggestionsFor(log, k, p).map((x) => x.id);
+
+test('советы: твёрдый стул — идеи про стул, со строкой о записях и источником', () => {
+  const list = suggestionsFor({ [T]: dw([tg(2)]) }, T);
+  assert.ok(list.length >= 2);
+  for (const s of list) {
+    assert.ok(['footstool', 'kiwi', 'coffee', 'phone'].includes(s.id), s.id);
+  }
+  assert.match(list[0].text, /^Стул сегодня твёрдый/);
+  assert.doesNotMatch(list[1].text, /^Стул сегодня/); // про записи говорим один раз
+});
+
+test('советы: жидкий стул — жидкость первой, без кофе, киви и подставки', () => {
+  const list = ids({ [T]: dw([tg(7)], [tm('Суп')]), '2026-12-18': dw([tg(1)]), '2026-12-17': dw([tg(1)]) }, { goals: ['stool'] });
+  assert.deepEqual(list, ['sip']);
+});
+
+test('советы: боль — первым делом про специалиста, без идей про стул', () => {
+  const list = suggestionsFor({ [T]: dw([tg(1, ['Боль'])]) }, T, { goals: ['stool'] });
+  assert.equal(list[0].id, 'pain');
+  assert.match(list[0].text, /специалист/);
+  assert.equal(list.length, 1);
+});
+
+test('советы: еда и вздутие — только если совпали не раз и вздутие было после еды', () => {
+  const d = (time) => dw([tg(4, ['Вздутие'], time)], [tm('Пицца с грибами')]);
+  assert.ok(ids({ [T]: d('15:00'), '2026-12-15': d('16:00') }).includes('food_bloat'));
+  assert.ok(!ids({ [T]: d('15:00') }).includes('food_bloat'));
+  assert.ok(!ids({ [T]: d('09:00'), '2026-12-15': d('09:00') }).includes('food_bloat'));
+});
+
+test('советы: беременным и кормящим кофе не предлагаем', () => {
+  for (let i = 0; i < 8; i++) {
+    const k = '2026-12-1' + i;
+    for (const p of [{ pregnant: true }, { feeding: true }]) assert.ok(!ids({ [k]: dw([tg(1)]) }, { ...p, goals: ['stool'] }, k).includes('coffee'));
+  }
+});
+
+test('советы: сменяются по дням и не смотрят в будущее', () => {
+  const firsts = new Set(['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19'].map((k) => ids({ [k]: dw([tg(2)]) }, {}, k)[0]));
+  assert.ok(firsts.size >= 3);
+  assert.deepEqual(ids({ '2026-12-20': dw([tg(2)]) }), []);
+});
+
+test('советы: тон, доказательность и источники', () => {
+  const all = [];
+  const meals = ['Пицца', 'Овсянка', 'Борщ'];
+  for (let i = 10; i < 28; i++) for (const type of [0, 1, 4, 7]) for (const sym of [[], ['Вздутие'], ['Боль', 'Тяжесть']]) {
+    const log = {};
+    for (let j = 0; j < 5; j++) log['2026-12-' + (i - j < 10 ? '0' : '') + (i - j)] = dw([tg(type, sym, j % 2 ? '09:00' : '15:00', j * 2)], [tm(meals[j % 3], '08:00')], 600);
+    all.push(...suggestionsFor(log, '2026-12-' + i, { goals: ['stool', 'bloat', 'food', 'weight'] }));
+  }
+  assert.ok(new Set(all.map((x) => x.id)).size >= 10);
+  for (const s of all) {
+    const t = s.title + ' ' + s.text;
+    assert.ok(s.title.length <= 36, s.title);
+    assert.ok(!/(^|[^а-яё])(надо|нужно|должн)/i.test(t), t);
+    assert.ok(!/детокс|чистк|голода|пробиот|клизм|калори|похуд|здоровь|врач|диагноз|лечени|симптом/i.test(t), t);
+    if (!/^food_/.test(s.id)) assert.ok(s.sources.length, s.id);
+    for (const id of s.sources) assert.ok(TIP_SOURCES[id], id);
+  }
+});
+
+test('советы: сегодня пусто — по последней неделе', () => {
+  const list = suggestionsFor({ '2026-12-18': dw([tg(2)]), '2026-12-17': dw([tg(1)]) }, T);
+  assert.ok(list.length >= 2);
+  assert.match(list[0].text, /^На неделе/);
+});
+
+test('советы: нет записей — по целям; нет и целей — пусто', () => {
+  assert.ok(ids({}, { goals: ['bloat'] }).length >= 2);
+  assert.deepEqual(ids({}), []);
+  assert.deepEqual(ids({}, { goals: ['weight'] }), []);
 });
