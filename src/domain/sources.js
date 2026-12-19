@@ -13,7 +13,17 @@ export const SOURCES = {
   nice_ibs: { label: 'NICE. Irritable bowel syndrome in adults, QS114: питание и образ жизни', url: 'https://www.nice.org.uk/guidance/qs114/chapter/Quality-statement-3-Dietary-management' },
   nhs_periods: { label: 'NHS. Periods: длина цикла', url: 'https://www.nhs.uk/conditions/periods/' },
   nhs_cycle: { label: 'NHS. Periods and fertility in the menstrual cycle', url: 'https://www.nhs.uk/conditions/periods/fertility-in-the-menstrual-cycle/' },
-  nhs_bowel: { label: 'NHS. Когда обратиться к специалисту: изменения стула, кровь, похудание', url: 'https://www.nhs.uk/conditions/bowel-cancer/symptoms/' }
+  nhs_bowel: { label: 'NHS. Когда обратиться к специалисту: изменения стула, кровь, похудание', url: 'https://www.nhs.uk/conditions/bowel-cancer/symptoms/' },
+  // идеи из «Что может помочь» (domain/suggestions.js)
+  footstool: { label: 'Подставка под ноги: Modi R. M. и др. J Clin Gastroenterol, 2019', url: 'https://pubmed.ncbi.nlm.nih.gov/30346317/' },
+  kiwi: { label: 'Киви и псиллиум: Gearry R. и др. Am J Gastroenterol, 2023', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10226473/' },
+  coffee: { label: 'Кофе и кишечник: Brown S. R. и др. Gut, 1990', url: 'https://pubmed.ncbi.nlm.nih.gov/2338272/' },
+  phone: { label: 'Телефон в туалете: исследование в PLOS One, 2025 (Harvard Gazette)', url: 'https://news.harvard.edu/gazette/story/2025/09/does-this-cellphone-habit-raise-risk-of-hemorrhoids' },
+  walk: { label: 'Прогулка после еды при вздутии, 2021', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8035544/' },
+  air: { label: 'NIDDK. Gas in the digestive tract: как глотать меньше воздуха', url: 'https://www.niddk.nih.gov/health-information/digestive-diseases/gas-digestive-tract/treatment' },
+  breathing: { label: 'Дыхание животом при вздутии: Chakraborty S. Open Medicine, 2025', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12658723/' },
+  plants: { label: 'Разные растения и микробы: American Gut Project, UC San Diego', url: 'https://microsetta.ucsd.edu/30-plants-per-week/' },
+  colon_day: { label: 'Кишечник в течение суток: Gut, 1987', url: 'https://pubmed.ncbi.nlm.nih.gov/3817580/' }
 };
 
 /**
@@ -51,9 +61,9 @@ export function infoCards(t) {
       sources: ['nhs_cycle', 'nhs_periods']
     }],
     tips: [{
-      title: 'Откуда подсказки',
-      text: 'Подсказки строятся по твоим записям и опираются на рекомендации ВОЗ, EFSA и NICE: клетчатка, жидкость, движение, регулярная еда без спешки, время на отдых. Это не оценка специалиста. Кровь или чёрный цвет стула, сильная боль, похудание без причины, изменения стула, которые не проходят, — повод обратиться к специалисту.',
-      sources: ['nice_ibs', 'nhs_bowel']
+      title: 'Откуда эти идеи',
+      text: 'Мы смотрим на твои записи за две недели и добавляем то, что проверяли в исследованиях. Часть из них небольшие, поэтому это идеи, а не правила. Совпадение в записях ещё не причина. Кровь или чёрный цвет стула, сильная боль, похудание без причины, изменения стула, которые не проходят, — повод обратиться к специалисту.',
+      sources: ['nhs_bowel'] // плюс источники советов, которые сейчас на экране (views/shell.js)
     }]
   };
 }

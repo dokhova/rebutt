@@ -6,12 +6,12 @@ import { dailyTargets } from '../domain/targets.js';
 import { mealSummary, mealTint } from '../domain/meal.js';
 import { parseKey, addDays, dayMonth, WEEKDAYS_SHORT, WEEKDAYS_FULL } from '../domain/dates.js';
 import { gutScore, weekComfort, toneOf, fiberOf, waterOf, hasData } from '../domain/score.js';
-import { suggestionsFor, suggestionsFromHistory, litres } from '../domain/suggestions.js';
+import { suggestionsFor, litres } from '../domain/suggestions.js';
 import { cycleDay, cycleHint, isPeriodDay, unpredictable } from '../domain/cycle.js';
 import { DEMO_TIP_CALM } from '../domain/demo.js';
 import { friendsHomeView } from './friends.js';
 
-/** На главной — не больше двух подсказок, одна строка каждая: читать должно быть быстро */
+/** На главной — не больше двух советов: идея и одна короткая мысль, почему. Читать должно быть быстро */
 const MAX_TIPS = 2;
 
 const EMPTY_TIPS = {
@@ -50,7 +50,7 @@ export function todayView(app) {
 
     // показатели и подсказки
     ...metrics(sc, day, app, dailyTargets(p), weekComfort({ ...s.log, [sel]: day }, sel, addDays)),
-    tips: tipsOf(s, day, sc, tone, isToday, todayK, { targets: dailyTargets(p), goals: p.goals }),
+    tips: tipsOf(s, day, sc, tone, isToday),
 
     ...cycleCard(p, day, cd),
     timeline: timeline(app, sel, day, p),
@@ -120,18 +120,24 @@ function metrics(sc, day, app, targets, dc) {
   };
 }
 
-/** «Что может помочь»: сначала персональные советы ИИ по записям человека (есть с первого дня с записями, даже если сегодня пусто),
- *  потом правила из domain/suggestions.js с его цифрами; пусто — заготовка */
-function tipsOf(s, day, sc, tone, isToday, todayK, opts) {
-  const items = [];
+/** Советы по записям на выбранный день. Прошлый день без записей — пусто: там приглашение дополнить. */
+const ownTips = (s, day, isToday) => (hasData(day) || isToday ? suggestionsFor({ ...s.log, [s.selected]: day }, s.selected, s.profile).slice(0, MAX_TIPS) : []);
+
+/** Источники советов, которые сейчас на экране, — для карточки «?» (views/shell.js) */
+export const tipSources = (app) => {
+  const s = app.state;
+  return [...new Set(ownTips(s, app.day(s.selected), s.selected === app.today()).flatMap((t) => t.sources))];
+};
+
+/** «Что может помочь»: сначала советы по записям человека (domain/suggestions.js — с фактом и источником),
+ *  потом, если место осталось, совет ИИ; пусто — заготовка */
+function tipsOf(s, day, sc, tone, isToday) {
+  const items = ownTips(s, day, isToday);
   const ai = s.insights;
-  if (isToday && ai && ai.date === todayK) {
+  if (isToday && ai && ai.date === s.selected && items.length) {
     const aiTips = ai.tips && ai.tips.length ? ai.tips : ai.tipTitle ? [ai.tipTitle] : [];
-    aiTips.forEach((title, i) => items.push({ id: 'ai' + i, icon: 'ai', tone: 'calm', title, text: i === 0 ? ai.tipText : '' }));
+    aiTips.forEach((title, i) => items.push({ id: 'ai' + i, icon: 'ai', tone: 'calm', title, text: '' }));
   }
-  if (hasData(day)) items.push(...suggestionsFor(day, sc, opts));
-  // сегодня записей нет — подсказки по прошлым дням и целям (если и их нет — приглашение)
-  else if (isToday) items.push(...suggestionsFromHistory(s.log, todayK, { ...opts, addDays }));
   if (!items.length) {
     const [title, text] = !hasData(day) ? EMPTY_TIPS[isToday ? 'today' : 'past'] : FALLBACK_TIPS[tone] || FALLBACK_TIPS.mild;
     items.push({ id: 'fallback', icon: 'calm', tone: 'mild', title, text: IS_DEMO && tone === 'calm' && sc ? DEMO_TIP_CALM : text });
@@ -139,8 +145,7 @@ function tipsOf(s, day, sc, tone, isToday, todayK, opts) {
   return items.slice(0, MAX_TIPS).map((t) => ({
     ...t,
     tileCls: 'tip-icon ' + t.tone,
-    // пояснение под заголовком — только когда в нём совет показаться врачу; остальное — по «?» у заголовка блока
-    showText: /специалист/i.test(t.text || ''),
+    showText: !!t.text,
     isWater: t.icon === 'water', isFiber: t.icon === 'fiber', isWalk: t.icon === 'walk',
     isWarm: t.icon === 'warm' || t.icon === 'slow', isCalm: t.icon === 'calm', isAi: t.icon === 'ai', isPhoto: t.icon === 'photo'
   }));
