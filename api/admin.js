@@ -7,10 +7,9 @@
 //   send     { id, title, body, tgIds? }     → разовая: всем или выбранным. id придумывает страница — повторный запрос не отправит дважды
 //   test     { campaign }                    → сообщение самому себе
 // Записи дневника сюда не попадают: админке они не нужны.
-import crypto from 'node:crypto';
 import { BODY_MAX, campaignError, localClock } from '../src/domain/notifications.js';
 import { isAdmin, issueToken, readToken } from './_lib/admin-auth.js';
-import { adminDb, allRows, drainQueue, ensureWebhook, must, sendTest, tg } from './_lib/notify.js';
+import { adminDb, allRows, drainQueue, ensureWebhook, fillUsernames, must, sendTest, webhookSecret } from './_lib/notify.js';
 
 export const config = { maxDuration: 60 };
 const ACCOUNTS_LIMIT = 50;
@@ -18,20 +17,6 @@ const SEND_NOW_MS = 25000;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
-const webhookSecret = () => crypto.createHmac('sha256', process.env.TELEGRAM_BOT_TOKEN).update('rebutt-webhook').digest('hex').slice(0, 48);
-
-/** Ник приходит при входе в приложение; у тех, кто давно не заходил, спрашиваем Telegram — по одному разу */
-async function fillUsernames(db) {
-  const rows = must(await db.from('bot_users').select('tg_id').is('username_checked_at', null).limit(20));
-  await Promise.all(rows.map(async ({ tg_id }) => {
-    const r = await tg('getChat', { chat_id: tg_id });
-    if (!r.ok && r.error_code !== 400 && r.error_code !== 403) return; // сбой связи — попробуем в следующий раз
-    await db.from('bot_users').update({
-      username_checked_at: new Date().toISOString(),
-      ...(r.ok ? { username: r.result.username || null, first_name: r.result.first_name || null } : {})
-    }).eq('tg_id', tg_id);
-  }));
-}
 
 const countOf = async (q) => { const { count, error } = await q; if (error) throw new Error(error.message); return count || 0; };
 
@@ -46,8 +31,8 @@ async function reachable(db) {
 }
 
 async function state(db) {
-  const rows = must(await db.from('campaigns').select('*').order('created_at', { ascending: false }).limit(60));
-  const messages = (id, status) => countOf(db.from('campaign_messages').select('id', { count: 'exact', head: true }).eq('campaign_id', id).in('status', status));
+  const rows = must(await db.from('campaigns').select('*').neq('audience', 'test').order('created_at', { ascending: false }).limit(60));
+  const messages = (id, status) => countOf(db.from('campaign_messages').select('id', { count: 'exact', head: true }).eq('campaign_id', id).eq('is_test', false).in('status', status));
   const campaigns = await Promise.all(rows.map(async (c) => {
     const [sent, failed, queued, off] = await Promise.all([
       messages(c.id, ['sent']), messages(c.id, ['failed']), messages(c.id, ['queued', 'sending']),
@@ -137,7 +122,7 @@ export default async function handler(req, res) {
       case 'accounts': await fillUsernames(db); out = await accounts(db, body.q); break;
       case 'save': out = await save(db, adminId, body.campaign || {}); break;
       case 'toggle': {
-        if (body.active && !(await ensureWebhook(webhookSecret()))) throw fail(502, 'Telegram не подключил кнопки «Изменить время» и «Отключить». Попробуйте ещё раз');
+        if (body.active && !(await ensureWebhook())) throw fail(502, 'Telegram не подключил кнопки «Изменить время» и «Отключить». Попробуйте ещё раз');
         const row = must(await db.from('campaigns').update({ active: !!body.active, ...(body.active ? { activated_at: new Date().toISOString() } : {}) })
           .eq('id', idOf(body.id)).eq('kind', 'recurring').select('id').maybeSingle());
         if (!row) throw fail(404, 'Рассылка не найдена');
@@ -146,7 +131,7 @@ export default async function handler(req, res) {
       case 'remove': must(await db.from('campaigns').delete().eq('id', idOf(body.id)).eq('kind', 'recurring')); break;
       case 'send': out = await sendOnce(db, adminId, body); break;
       case 'test': {
-        await ensureWebhook(webhookSecret());
+        await ensureWebhook();
         const c = body.campaign || {}, kind = c.kind === 'recurring' ? 'recurring' : 'once';
         const r = await sendTest(db, { ...checked({ ...c, body: String(c.body || '').slice(0, BODY_MAX + 1) }, kind), id: UUID.test(c.id || '') ? c.id : '' }, adminId);
         if (!r.ok) throw fail(502, 'Telegram не отправил: ' + (r.description || 'ошибка'));

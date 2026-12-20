@@ -10,7 +10,7 @@
 // запасная картинка, если видео не отправилось, — public/bot/welcome-3.jpg.
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { ALLOWED_UPDATES, adminDb, handleCallback, must } from './_lib/notify.js';
+import { ALLOWED_UPDATES, adminDb, handleCallback, must, webhookSecret } from './_lib/notify.js';
 import { isAdmin, issueToken } from './_lib/admin-auth.js';
 
 export const config = { maxDuration: 30 };
@@ -56,9 +56,6 @@ async function saveVideoId(id) {
     if (error) console.error('bot: file_id не сохранён', error.message);
   } } catch (e) { console.error('bot: file_id не сохранён', e); }
 }
-
-/** Секрет вебхука — из токена бота, отдельная переменная не нужна */
-const webhookSecret = (token) => crypto.createHmac('sha256', token).update('rebutt-webhook').digest('hex').slice(0, 48);
 
 const sameString = (a, b) => {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));

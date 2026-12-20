@@ -14,7 +14,7 @@ function fakeDb(tables) {
     const rows = (tables[name] = tables[name] || []);
     let op = 'select', patch, one = false, range = null;
     const filters = [];
-    const same = (a, b) => KEYS[name].every((k) => a[k] === b[k]);
+    const same = (a, b) => !a.is_test && !b.is_test && KEYS[name].every((k) => a[k] === b[k]);
     const exec = () => {
       let hit = rows.filter((r) => filters.every((f) => f(r)));
       if (op === 'insert' || op === 'upsert') {
@@ -28,7 +28,7 @@ function fakeDb(tables) {
         }
       } else if (op === 'update') hit.forEach((r) => Object.assign(r, patch));
       if (range) hit = hit.slice(range[0], range[1] + 1);
-      hit = hit.map((r) => ({ ...r, ...(name === 'campaign_messages' ? { campaigns: (tables.campaigns || []).find((c) => c.id === r.campaign_id) } : {}) }));
+      hit = hit.map((r) => ({ ...r, ...(name === 'campaign_messages' ? { campaigns: (tables.campaigns || []).find((c) => c.id === r.campaign_id), bot_users: (tables.bot_users || []).find((u) => u.tg_id === r.tg_id) } : {}) }));
       return { data: one ? hit[0] || null : hit, error: null };
     };
     const q = {
@@ -133,6 +133,20 @@ test('разовая: каждому один раз, даже если запу
     assert.equal(new Set(calls.map((c) => c.body.chat_id)).size, 45);
     assert.ok(db.tables.campaign_messages.every((m) => m.status === 'sent'));
     assert.deepEqual(calls[0].body.reply_markup.inline_keyboard.flat().map((b) => b.text), ['Открыть rebutt']);
+  });
+});
+
+test('проба постоянной: уходит себе с кнопками и данными за сегодня и не отменяет настоящую в тот же день', async () => {
+  const db = fakeDb({
+    campaigns: [reminder()], bot_users: [{ tg_id: 1, user_id: 'a', blocked_at: null }], profiles: [{ id: 'a', onboarded_at: 'x' }],
+    meals: [{ user_id: 'a', day: '2026-12-19' }],
+    campaign_messages: [{ id: 900, campaign_id: CID, tg_id: 1, day: '2026-12-19', status: 'queued', is_test: true }]
+  });
+  await withTelegram(() => null, async (calls) => {
+    assert.deepEqual(await drainQueue(db, Infinity), { sent: 1, failed: 0 });
+    assert.match(calls[0].body.text, /Остались жидкость и стул/);
+    assert.equal(calls[0].body.reply_markup.inline_keyboard.flat().length, 3);
+    assert.deepEqual(await runRecurring(db, Infinity, at('17:00')), { sent: 1, failed: 0 });
   });
 });
 

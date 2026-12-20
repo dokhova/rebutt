@@ -28,7 +28,7 @@ create table if not exists public.campaigns (
   only_incomplete boolean not null default false,                      -- не отправлять, если день уже записан
   active          boolean not null default false,
   activated_at    timestamptz,
-  audience        text not null default 'all' check (audience in ('all', 'selected')),
+  audience        text not null default 'all' check (audience in ('all', 'selected', 'test')) -- test: проба себе, в истории не показываем,
   created_by      bigint,
   created_at      timestamptz not null default now()
 );
@@ -55,8 +55,9 @@ create table if not exists public.campaign_messages (
   error       text,
   created_at  timestamptz not null default now(),
   sent_at     timestamptz,
-  unique (campaign_id, tg_id, day)
+  is_test     boolean not null default false                           -- проба: не мешает настоящей отправке в тот же день
 );
+create unique index if not exists campaign_messages_once_a_day on public.campaign_messages (campaign_id, tg_id, day) where not is_test;
 create index if not exists campaign_messages_status_idx on public.campaign_messages (campaign_id, status);
 create index if not exists campaign_messages_queue_idx on public.campaign_messages (id) where status = 'queued';
 create index if not exists campaign_messages_tg_idx on public.campaign_messages (tg_id);

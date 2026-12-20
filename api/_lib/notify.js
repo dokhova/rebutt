@@ -1,4 +1,5 @@
 // Отправка рассылок бота: кнопки, постоянные напоминания, очередь разовых. Вызывают api/notify.js (по расписанию), api/admin.js и api/bot.js.
+import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { dueDay, isDayComplete, isTime, renderBody, TIME_CHOICES, unansweredOf } from '../../src/domain/notifications.js';
 
@@ -82,14 +83,30 @@ const finish = async (db, id, r) => must(await db.from('campaign_messages').upda
 export const sendTest = (db, campaign, tgId) => send(db, campaign, tgId,
   renderBody(campaign.body, { food: true }), campaign.kind === 'once' || !campaign.id ? 'plain' : 'full');
 
+/** Секрет вебхука — из токена бота, отдельная переменная не нужна */
+export const webhookSecret = (token = process.env.TELEGRAM_BOT_TOKEN) => crypto.createHmac('sha256', token).update('rebutt-webhook').digest('hex').slice(0, 48);
+
+/** Ник приходит при входе в приложение; у тех, кто давно не заходил, спрашиваем Telegram — по одному разу */
+export async function fillUsernames(db) {
+  const rows = must(await db.from('bot_users').select('tg_id').is('username_checked_at', null).limit(20));
+  await Promise.all(rows.map(async ({ tg_id }) => {
+    const r = await tg('getChat', { chat_id: tg_id });
+    if (!r.ok && r.error_code !== 400 && r.error_code !== 403) return; // сбой связи — попробуем в следующий раз
+    await db.from('bot_users').update({
+      username_checked_at: new Date().toISOString(),
+      ...(r.ok ? { username: r.result.username || null, first_name: r.result.first_name || null } : {})
+    }).eq('tg_id', tg_id);
+  }));
+}
+
 /** Включает приём нажатий на кнопки (раньше вебхук слал только сообщения). Адрес вебхука не меняется */
-export async function ensureWebhook(secretToken) {
+export async function ensureWebhook() {
   const info = await tg('getWebhookInfo', {});
   const url = info.ok && info.result.url;
   if (!url) return false;
   const have = info.result.allowed_updates || [];
   if (ALLOWED_UPDATES.every((u) => have.includes(u))) return true;
-  return !!(await tg('setWebhook', { url, secret_token: secretToken, allowed_updates: ALLOWED_UPDATES })).ok;
+  return !!(await tg('setWebhook', { url, secret_token: webhookSecret(), allowed_updates: ALLOWED_UPDATES })).ok;
 }
 
 // ---------- разовые: очередь ----------
@@ -103,9 +120,12 @@ export async function drainQueue(db, deadline) {
     if (!next.length) break;
     // забираем строки себе: два параллельных запуска не отправят одно и то же
     const mine = must(await db.from('campaign_messages').update({ status: 'sending' })
-      .in('id', next.map((m) => m.id)).eq('status', 'queued').select('id, tg_id, campaigns(*)'));
+      .in('id', next.map((m) => m.id)).eq('status', 'queued').select('id, tg_id, day, campaigns(*), bot_users(user_id)'));
     const results = await Promise.all(mine.map(async (m) => {
-      const r = await send(db, m.campaigns, m.tg_id, m.campaigns.body, 'plain');
+      // постоянная попадает в очередь только как проба: показываем её как первое сообщение, с данными за сегодня
+      const recurring = m.campaigns.kind === 'recurring', userId = m.bot_users && m.bot_users.user_id;
+      const done = recurring && userId ? (await loggedDays(db, [{ user: { user_id: userId }, day: m.day }])).get(userId + '|' + m.day) : {};
+      const r = await send(db, m.campaigns, m.tg_id, recurring ? renderBody(m.campaigns.body, done) : m.campaigns.body, recurring ? 'full' : 'plain');
       await finish(db, m.id, r);
       return r.ok;
     }));
