@@ -1,7 +1,7 @@
 // Отправка рассылок бота: кнопки, постоянные напоминания, очередь разовых. Вызывают api/notify.js (по расписанию), api/admin.js и api/bot.js.
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { dueDay, isDayComplete, isTime, renderBody, TIME_CHOICES, unansweredOf } from '../../src/domain/notifications.js';
+import { dueDay, isDayComplete, isTime, renderBody, startParamOf, TIME_CHOICES, unansweredOf } from '../../src/domain/notifications.js';
 
 const env = (k) => process.env[k] || process.env['VITE_' + k] || '';
 const BOT_USERNAME = process.env.BOT_USERNAME || 'Rebutt_bot';
@@ -46,14 +46,14 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export const messageText = (title, body) => '<b>' + esc(title) + '</b>' + (body ? '\n' + esc(body) : '');
 
 const openButton = (c) => ({
-  text: c.only_incomplete ? 'Записать' : 'Открыть rebutt',
-  url: 'https://t.me/' + BOT_USERNAME + '?startapp=' + (c.only_incomplete ? 'remind' : c.kind === 'once' ? 'news' : 'regular') + '&mode=fullscreen'
+  text: c.button_text,
+  url: c.button_target === 'url' ? c.button_url : 'https://t.me/' + BOT_USERNAME + '?startapp=' + startParamOf(c) + '&mode=fullscreen'
 });
 const cb = (text, action, id, arg) => ({ text, callback_data: [action, id, arg].filter(Boolean).join('|') });
 
 /** view: plain — разовая; full — «Изменить время» и «Отключить»; short — «Настроить»; times — выбор времени; off — выключено */
 export function keyboard(c, view, current) {
-  const open = [openButton(c)];
+  const open = c.button_target === 'none' ? [] : [openButton(c)];
   const rows = {
     plain: [open],
     full: [open, [cb('Изменить время', 'time', c.id), cb('Отключить', 'off', c.id)]],
@@ -61,7 +61,7 @@ export function keyboard(c, view, current) {
     times: [...chunks(TIME_CHOICES, 3).map((row) => row.map((t) => cb(t === current ? '✓ ' + t : t, 'at', c.id, t))), [cb('Назад', 'set', c.id)]],
     off: [open, [cb('Включить снова', 'on', c.id)]]
   }[view];
-  return { inline_keyboard: rows };
+  return { inline_keyboard: rows.filter((row) => row.length) };
 }
 
 async function send(db, campaign, tgId, body, view) {

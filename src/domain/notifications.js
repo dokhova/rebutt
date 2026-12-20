@@ -13,6 +13,28 @@ export const LATE_LIMIT_MIN = 120;
 export const TITLE_MAX = 120;
 export const BODY_MAX = 1000;
 
+export const BUTTON_MAX = 40;
+/** Куда ведёт кнопка: экран приложения, своя ссылка или без кнопки. text — подпись по умолчанию */
+export const BUTTON_TARGETS = [
+  { id: 'today', title: 'Главная', text: 'Открыть rebutt' },
+  { id: 'add', title: 'Запись дня', text: 'Записать' },
+  { id: 'insights', title: 'Инсайты', text: 'Смотреть инсайты' },
+  { id: 'assistant', title: 'ИИ-помощник', text: 'Спросить ИИ' },
+  { id: 'profile', title: 'Профиль', text: 'Открыть профиль' },
+  { id: 'url', title: 'Своя ссылка', text: 'Открыть' },
+  { id: 'none', title: 'Без кнопки', text: '' }
+];
+const SCREENS = ['today', 'add', 'insights', 'assistant', 'profile'];
+const isLink = (url) => { try { return /^https:\/\/\S+$/.test(url) && url.length <= 500 && !!new URL(url).hostname; } catch (_) { return false; } };
+
+/** Метка ссылки t.me/<бот>?startapp=… : откуда пришли и какой экран открыть */
+export const startParamOf = (c) => (c.only_incomplete ? 'remind' : c.kind === 'once' ? 'news' : 'regular') + '_' + c.button_target;
+/** 'news_insights' → 'insights'; чужая метка — '' */
+export const screenFromStart = (param) => {
+  const m = /^(?:remind|regular|news)_([a-z]+)$/.exec(param || '');
+  return m && SCREENS.includes(m[1]) ? m[1] : '';
+};
+
 export const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || '');
 const minutesOf = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
@@ -75,6 +97,10 @@ export function campaignError(c) {
   if ((c.body || '').length > BODY_MAX) return 'Подзаголовок длиннее ' + BODY_MAX + ' символов';
   if (c.kind === 'once' && (c.title + (c.body || '')).includes(MISSING_TOKEN)) return MISSING_TOKEN + ' работает только в постоянных рассылках';
   if (c.title.includes(MISSING_TOKEN)) return MISSING_TOKEN + ' работает только в подзаголовке';
+  if (!BUTTON_TARGETS.some((t) => t.id === c.button_target)) return 'Выберите, куда ведёт кнопка';
+  if (c.button_target !== 'none' && !String(c.button_text || '').trim()) return 'Добавьте текст кнопки';
+  if ((c.button_text || '').length > BUTTON_MAX) return 'Текст кнопки длиннее ' + BUTTON_MAX + ' символов';
+  if (c.button_target === 'url' && !isLink(c.button_url || '')) return 'Ссылка должна начинаться с https://';
   if (c.kind === 'recurring') {
     if (!isTime(c.send_time)) return 'Укажите время';
     if (!Array.isArray(c.weekdays) || !c.weekdays.length || c.weekdays.some((d) => ![1, 2, 3, 4, 5, 6, 7].includes(d))) return 'Выберите хотя бы один день';

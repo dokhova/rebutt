@@ -30,6 +30,7 @@ import { newCycleStartAgo, cycleStarts, learnedLength, CYCLE_LEN_BUCKETS } from 
 import { clearStripScroll } from '../views/cycle-form.js';
 import { loadLegalHtml, legalIdByHref } from '../services/legal.js';
 import { applyTheme, readTheme, saveTheme } from '../services/theme.js';
+import { screenFromStart } from '../domain/notifications.js';
 import { supabase, signOut, touchTelegram } from '../services/supabase.js';
 import { VIEWS, shellView } from '../views/index.js';
 
@@ -247,8 +248,15 @@ export default class App extends Component {
     if (p.onboardedAt) setPersonProps(profileTraits(p));
     this.maybeJoinFromLink();
     touchTelegram();
-    // «Записать» в напоминании бота (startapp=remind) — сразу открываем «+»
-    if (telegramStartParam() === 'remind' && p.onboardedAt && this.state.screen === 'today' && !this.state.addSheet) this.openAddSheet('reminder');
+    if (p.onboardedAt) this.openFromBot();
+  }
+
+  /** Кнопка под рассылкой бота (startapp=news_insights) — сразу открываем нужный экран, если человек ещё никуда не ушёл */
+  openFromBot() {
+    const target = screenFromStart(telegramStartParam()), s = this.state;
+    if (!target || s.screen !== 'today' || s.addSheet || s.assistant) return;
+    if (target === 'assistant') this.openAssistant('bot');
+    else this.navigate(target, 'bot');
   }
 
   /** Фото блюд с устройства (IndexedDB) — в записи; на сервере они тоже есть, но так быстрее и работает без сети */

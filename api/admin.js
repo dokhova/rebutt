@@ -64,6 +64,9 @@ const clean = (c, kind) => ({
   kind,
   title: String((c && c.title) || '').trim(),
   body: String((c && c.body) || '').trim(),
+  button_text: String((c && c.button_text) || '').trim(),
+  button_target: c && c.button_target,
+  button_url: c && c.button_target === 'url' ? String(c.button_url || '').trim() : null,
   ...(kind === 'recurring' ? { send_time: c.send_time, weekdays: [...new Set(c.weekdays || [])].sort(), only_incomplete: !!c.only_incomplete } : {})
 });
 const checked = (c, kind) => {

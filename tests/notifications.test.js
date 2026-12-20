@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campaignError, dueDay, localClock, missingLine, renderBody, validTz } from '../src/domain/notifications.js';
+import { campaignError, dueDay, localClock, missingLine, renderBody, screenFromStart, validTz } from '../src/domain/notifications.js';
 import { drainQueue, handleCallback, keyboard, messageText, runRecurring } from '../api/_lib/notify.js';
 import { isAdmin, issueToken, readToken } from '../api/_lib/admin-auth.js';
 import adminHandler from '../api/admin.js';
@@ -59,7 +59,7 @@ async function withTelegram(reply, fn) {
 const CID = '11111111-1111-4111-8111-111111111111';
 const reminder = (extra) => ({
   id: CID, kind: 'recurring', title: 'Запишем сегодняшний день?', body: '{осталось}', send_time: '20:00', weekdays: [1, 2, 3, 4, 5, 6, 7],
-  only_incomplete: true, active: true, activated_at: '2026-12-01T00:00:00Z', created_at: '2026-12-01', ...extra
+  only_incomplete: true, button_text: 'Записать', button_target: 'add', active: true, activated_at: '2026-12-01T00:00:00Z', created_at: '2026-12-01', ...extra
 });
 const at = (hm) => new Date('2026-12-19T' + hm + ':00Z'); // Москва = UTC+3, суббота
 
@@ -125,7 +125,7 @@ test('постоянная: первое сообщение с настройк�
 });
 
 test('разовая: каждому один раз, даже если запустить отправку дважды одновременно', async () => {
-  const once = { id: CID, kind: 'once', title: 'Новое', body: 'Текст', only_incomplete: false };
+  const once = { id: CID, kind: 'once', title: 'Новое', body: 'Текст', only_incomplete: false, button_text: 'Открыть rebutt', button_target: 'today' };
   const db = fakeDb({ campaigns: [once], bot_users: [], campaign_messages: Array.from({ length: 45 }, (_, i) => ({ id: i + 1, campaign_id: CID, tg_id: i + 1, day: '2026-12-19', status: 'queued' })) });
   await withTelegram(() => null, async (calls) => {
     await Promise.all([drainQueue(db, Infinity), drainQueue(db, Infinity)]);
@@ -203,7 +203,21 @@ test('/api/admin без сессии: 401', async () => {
 test('проверка полей рассылки', () => {
   assert.equal(campaignError(reminder()), '');
   assert.ok(campaignError({ kind: 'once', title: ' ' }));
-  assert.ok(campaignError({ kind: 'once', title: 'A', body: '{осталось}' }));
+  assert.ok(campaignError({ kind: 'once', title: 'A', body: '{осталось}', button_target: 'none' }));
   assert.ok(campaignError(reminder({ weekdays: [] })));
   assert.ok(campaignError(reminder({ send_time: '25:00' })));
+});
+
+test('кнопка: экран приложения, своя ссылка, без кнопки', () => {
+  const c = (extra) => ({ id: CID, kind: 'once', title: 'A', button_text: 'Смотреть', button_target: 'insights', ...extra });
+  const url = keyboard(c(), 'plain').inline_keyboard[0][0].url;
+  assert.equal(url, 'https://t.me/Rebutt_bot?startapp=news_insights&mode=fullscreen');
+  assert.equal(screenFromStart(new URL(url).searchParams.get('startapp')), 'insights');
+  for (const p of ['', 'menu', 'f_ABC123', 'news_url', 'news_none']) assert.equal(screenFromStart(p), '');
+  assert.equal(keyboard(c({ button_target: 'url', button_url: 'https://t.me/x' }), 'plain').inline_keyboard[0][0].url, 'https://t.me/x');
+  assert.deepEqual(keyboard(c({ button_target: 'none' }), 'plain').inline_keyboard, []);
+  assert.equal(keyboard(reminder({ button_target: 'none' }), 'full').inline_keyboard.length, 1);
+  assert.equal(campaignError(c()), '');
+  assert.equal(campaignError(c({ button_target: 'none', button_text: '' })), '');
+  for (const bad of [{ button_text: ' ' }, { button_target: 'x' }, { button_target: 'url', button_url: 'javascript:alert(1)' }, { button_target: 'url', button_url: 'http://a.b' }]) assert.ok(campaignError(c(bad)));
 });

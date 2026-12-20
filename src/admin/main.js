@@ -6,7 +6,7 @@ import '@fontsource/onest/500.css';
 import '@fontsource/onest/600.css';
 import '../styles/tokens.css';
 import './admin.css';
-import { BODY_MAX, MISSING_TOKEN, TITLE_MAX, campaignError, renderBody } from '../domain/notifications.js';
+import { BODY_MAX, BUTTON_MAX, BUTTON_TARGETS, MISSING_TOKEN, TITLE_MAX, campaignError, renderBody } from '../domain/notifications.js';
 import { BOT_USERNAME } from '../config.js';
 
 const LS_SESSION = 'rebutt_admin_session';
@@ -110,6 +110,7 @@ async function start() {
 
 const newDraft = (kind) => ({
   kind, id: kind === 'once' ? crypto.randomUUID() : '', title: '', body: '', send_time: '20:00', weekdays: [1, 2, 3, 4, 5, 6, 7], only_incomplete: false,
+  button_text: 'Открыть rebutt', button_target: 'today', button_url: '',
   audience: 'all', picked: new Map()
 });
 function openEditor(draft) { Object.assign(state, { screen: 'editor', draft, error: '', confirm: '', q: '' }); render(); window.scrollTo(0, 0); if (draft.kind === 'once') search(); }
@@ -151,7 +152,7 @@ function preview(d) {
     h('p', { class: 'muted' }, d.kind === 'recurring' ? 'Первое сообщение человеку' : 'Так увидит человек'),
     h('div', { class: 'bubble' }, h('b', {}, d.title.trim() || 'Заголовок'), body),
     h('div', { class: 'keys' },
-      key(d.only_incomplete ? 'Записать' : 'Открыть rebutt', true),
+      d.button_target !== 'none' && key(d.button_text.trim() || 'Кнопка', true),
       d.kind === 'recurring' && [key('Изменить время'), key('Отключить')]));
 }
 /** Печать не перерисовывает форму (иначе теряется курсор) — только предпросмотр */
@@ -161,7 +162,13 @@ function editorView() {
   const d = state.draft, recurring = d.kind === 'recurring';
   const text = (key) => (e) => { d[key] = e.target.value; state.confirm = ''; updatePreview(); };
   const set = (patch) => { Object.assign(d, patch); state.confirm = ''; render(); };
-  const payload = () => ({ id: d.id || undefined, kind: d.kind, title: d.title, body: d.body, send_time: d.send_time, weekdays: d.weekdays, only_incomplete: d.only_incomplete });
+  const button = () => ({ button_text: d.button_text, button_target: d.button_target, button_url: (d.button_url || '').trim() });
+  const pickTarget = (e) => {
+    const of = (id) => BUTTON_TARGETS.find((t) => t.id === id).text;
+    const untouched = !d.button_text.trim() || BUTTON_TARGETS.some((t) => t.text === d.button_text); // свою подпись не трогаем
+    set({ button_target: e.target.value, ...(untouched ? { button_text: of(e.target.value) } : {}) });
+  };
+  const payload = () => ({ id: d.id || undefined, kind: d.kind, title: d.title, body: d.body, send_time: d.send_time, weekdays: d.weekdays, only_incomplete: d.only_incomplete, ...button() });
   const invalid = () => { state.error = campaignError({ ...payload(), title: d.title.trim() }); if (state.error) render(); return !!state.error; };
 
   const test = () => { if (!invalid()) run('test', async () => { await api('test', { campaign: payload() }); return 'Отправили вам в Telegram'; }); };
@@ -175,7 +182,7 @@ function editorView() {
     render();
   } };
   const send = () => run('send', async () => {
-    await api('send', { id: d.id, title: d.title, body: d.body, ...(d.audience === 'selected' ? { tgIds: [...d.picked.keys()] } : {}) });
+    await api('send', { id: d.id, title: d.title, body: d.body, ...button(), ...(d.audience === 'selected' ? { tgIds: [...d.picked.keys()] } : {}) });
     await loadCampaigns(); Object.assign(state, { screen: 'campaigns', draft: null, confirm: '' });
     return 'Рассылка отправлена';
   });
@@ -195,6 +202,12 @@ function editorView() {
         h('div', { class: 'field' }, h('label', { for: 'body' }, 'Подзаголовок'),
           h('textarea', { id: 'body', class: 'input', value: d.body, maxlength: BODY_MAX, oninput: text('body') }),
           recurring && h('p', { class: 'muted' }, MISSING_TOKEN + ' заменится на «Остались жидкость и стул.»')),
+        h('div', { class: 'field' }, h('label', { for: 'target' }, 'Куда ведёт кнопка'),
+          h('select', { id: 'target', class: 'input', onchange: pickTarget }, BUTTON_TARGETS.map((t) => h('option', { value: t.id, selected: t.id === d.button_target }, t.title)))),
+        d.button_target === 'url' && h('div', { class: 'field' }, h('label', { for: 'url' }, 'Ссылка'),
+          h('input', { id: 'url', type: 'url', class: 'input', value: d.button_url || '', placeholder: 'https://', maxlength: 500, oninput: text('button_url'), autocomplete: 'off' })),
+        d.button_target !== 'none' && h('div', { class: 'field' }, h('label', { for: 'btnText' }, 'Текст кнопки'),
+          h('input', { id: 'btnText', class: 'input', value: d.button_text, maxlength: BUTTON_MAX, oninput: text('button_text'), autocomplete: 'off' })),
         recurring && h('div', { class: 'field' }, h('label', { for: 'time' }, 'Время'),
           h('input', { id: 'time', type: 'time', class: 'input', value: d.send_time, oninput: text('send_time') }),
           h('p', { class: 'muted' }, 'По часовому поясу человека. Он может выбрать своё')),
