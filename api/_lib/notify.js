@@ -182,7 +182,9 @@ export async function runRecurring(db, deadline, now = new Date()) {
   const ready = new Set(onboarded.map((p) => p.id));
   for (const campaign of campaigns) {
     const prefs = new Map((await allRows(() => db.from('campaign_prefs').select('*').eq('campaign_id', campaign.id).order('tg_id'))).map((p) => [p.tg_id, p]));
-    let due = users.filter((u) => ready.has(u.user_id))
+    // выбранным — только по списку; любое другое значение, кроме 'all', не отправляем никому
+    const picked = new Set(campaign.audience === 'selected' ? campaign.recipients : []);
+    let due = users.filter((u) => ready.has(u.user_id) && (campaign.audience === 'all' || picked.has(u.tg_id)))
       .map((user) => ({ user, pref: prefs.get(user.tg_id), day: dueDay(campaign, prefs.get(user.tg_id), user, now) }))
       .filter((d) => d.day);
     if (!due.length) continue;

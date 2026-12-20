@@ -103,6 +103,7 @@ export function campaignError(c) {
   if (c.button_target === 'url' && !isLink(c.button_url || '')) return 'Ссылка должна начинаться с https://';
   if (c.kind === 'recurring') {
     if (!isTime(c.send_time)) return 'Укажите время';
+    if (c.audience === 'selected' && !(c.recipients || []).length) return 'Выберите, кому отправлять';
     if (!Array.isArray(c.weekdays) || !c.weekdays.length || c.weekdays.some((d) => ![1, 2, 3, 4, 5, 6, 7].includes(d))) return 'Выберите хотя бы один день';
   }
   return '';

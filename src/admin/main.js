@@ -113,7 +113,7 @@ const newDraft = (kind) => ({
   button_text: 'Открыть rebutt', button_target: 'today', button_url: '',
   audience: 'all', picked: new Map()
 });
-function openEditor(draft) { Object.assign(state, { screen: 'editor', draft, error: '', confirm: '', q: '' }); render(); window.scrollTo(0, 0); if (draft.kind === 'once') search(); }
+function openEditor(draft) { Object.assign(state, { screen: 'editor', draft, error: '', confirm: '', q: '' }); render(); window.scrollTo(0, 0); search(); }
 async function backToList() { Object.assign(state, { screen: 'campaigns', draft: null, error: '', confirm: '' }); render(); }
 
 const daysText = (d) => (d.length === 7 ? 'Каждый день' : d.map((n) => DAYS[n - 1]).join(', '));
@@ -129,9 +129,9 @@ function campaignsView() {
     h('section', { class: 'section' },
       h('div', { class: 'head' }, h('h2', {}, 'Постоянные'), btn('Добавить', () => openEditor(newDraft('recurring')))),
       h('div', { class: 'list' }, recurring.length ? recurring.map((c) => h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'row-main', onclick: () => openEditor({ ...newDraft('recurring'), ...c }) },
+        h('button', { type: 'button', class: 'row-main', onclick: () => openEditor({ ...newDraft('recurring'), ...c, picked: new Map((c.recipients || []).map((id) => [id, null])) }) },
           h('div', { class: 'row-title' }, c.title),
-          h('div', { class: 'muted' }, daysText(c.weekdays) + ' в ' + c.send_time + (c.sent ? ' · отправлено ' + c.sent : '') + (c.off ? ' · отключили ' + c.off : '') + (c.failed ? ' · не дошло ' + c.failed : ''))),
+          h('div', { class: 'muted' }, daysText(c.weekdays) + ' в ' + c.send_time + (c.audience === 'selected' ? ' · только выбранным, ' + c.recipients.length : '') + (c.sent ? ' · отправлено ' + c.sent : '') + (c.off ? ' · отключили ' + c.off : '') + (c.failed ? ' · не дошло ' + c.failed : ''))),
         h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(c.active), 'aria-label': 'Рассылка «' + c.title + '»', disabled: !!state.busy, onclick: () => toggle(c) }, h('i'))
       )) : h('div', { class: 'empty' }, 'Постоянных рассылок пока нет'))),
     h('section', { class: 'section' },
@@ -168,7 +168,7 @@ function editorView() {
     const untouched = !d.button_text.trim() || BUTTON_TARGETS.some((t) => t.text === d.button_text); // свою подпись не трогаем
     set({ button_target: e.target.value, ...(untouched ? { button_text: of(e.target.value) } : {}) });
   };
-  const payload = () => ({ id: d.id || undefined, kind: d.kind, title: d.title, body: d.body, send_time: d.send_time, weekdays: d.weekdays, only_incomplete: d.only_incomplete, ...button() });
+  const payload = () => ({ id: d.id || undefined, kind: d.kind, title: d.title, body: d.body, send_time: d.send_time, weekdays: d.weekdays, only_incomplete: d.only_incomplete, audience: d.audience, recipients: [...d.picked.keys()], ...button() });
   const invalid = () => { state.error = campaignError({ ...payload(), title: d.title.trim() }); if (state.error) render(); return !!state.error; };
 
   const test = () => { if (!invalid()) run('test', async () => { await api('test', { campaign: payload() }); return 'Отправили вам в Telegram'; }); };
@@ -217,12 +217,12 @@ function editorView() {
             return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick: () => set({ weekdays: on ? d.weekdays.filter((x) => x !== n) : [...d.weekdays, n].sort() }) }, name);
           }))),
         recurring && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.only_incomplete, onchange: (e) => set({ only_incomplete: e.target.checked }) }), 'Не отправлять, если день уже записан'),
-        !recurring && h('div', { class: 'field', role: 'group', 'aria-label': 'Кому' }, h('div', { class: 'legend' }, 'Кому'),
+        h('div', { class: 'field', role: 'group', 'aria-label': 'Кому' }, h('div', { class: 'legend' }, 'Кому'),
           h('div', { class: 'chips' },
-            h('button', { type: 'button', class: 'chip', 'aria-pressed': String(d.audience === 'all'), onclick: () => set({ audience: 'all' }) }, 'Всем, ' + state.audience),
+            h('button', { type: 'button', class: 'chip', 'aria-pressed': String(d.audience === 'all'), onclick: () => set({ audience: 'all' }) }, recurring ? 'Всем' : 'Всем, ' + state.audience),
             h('button', { type: 'button', class: 'chip', 'aria-pressed': String(d.audience === 'selected'), onclick: () => set({ audience: 'selected' }) }, d.picked.size ? 'Выбранным, ' + d.picked.size : 'Выбрать аккаунты')),
-          d.audience === 'all' && h('p', { class: 'muted' }, 'Кроме тех, кто отключил уведомления или заблокировал бота')),
-        !recurring && d.audience === 'selected' && h('div', { class: 'field' }, searchInput(), h('div', { id: 'results', class: 'list pick' }, pickRows())),
+          !recurring && d.audience === 'all' && h('p', { class: 'muted' }, 'Кроме тех, кто отключил уведомления или заблокировал бота')),
+        d.audience === 'selected' && h('div', { class: 'field' }, searchInput(), h('div', { id: 'results', class: 'list pick' }, pickRows())),
         state.error && h('p', { class: 'error', role: 'alert' }, state.error),
         state.confirm
           ? h('div', { class: 'actions' },

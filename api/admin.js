@@ -67,7 +67,9 @@ const clean = (c, kind) => ({
   button_text: String((c && c.button_text) || '').trim(),
   button_target: c && c.button_target,
   button_url: c && c.button_target === 'url' ? String(c.button_url || '').trim() : null,
-  ...(kind === 'recurring' ? { send_time: c.send_time, weekdays: [...new Set(c.weekdays || [])].sort(), only_incomplete: !!c.only_incomplete } : {})
+  ...(kind === 'recurring' ? { send_time: c.send_time, weekdays: [...new Set(c.weekdays || [])].sort(), only_incomplete: !!c.only_incomplete,
+    audience: c.audience === 'selected' ? 'selected' : 'all',
+    recipients: c.audience === 'selected' ? [...new Set((c.recipients || []).map(Number).filter(Number.isSafeInteger))].slice(0, 200) : [] } : {})
 });
 const checked = (c, kind) => {
   const row = clean(c || {}, kind), error = campaignError(row);
@@ -79,10 +81,11 @@ const idOf = (id) => { if (!UUID.test(id || '')) throw fail(400, 'Неверны
 async function save(db, adminId, c) {
   const row = checked(c, 'recurring');
   if (!c.id) return must(await db.from('campaigns').insert({ ...row, created_by: adminId }).select().single());
-  const before = must(await db.from('campaigns').select('send_time').eq('id', idOf(c.id)).eq('kind', 'recurring').maybeSingle());
+  const before = must(await db.from('campaigns').select('send_time, audience, recipients').eq('id', idOf(c.id)).eq('kind', 'recurring').maybeSingle());
   if (!before) throw fail(404, 'Рассылка не найдена');
-  // сменили время на уже прошедшее — сегодня не досылаем
-  if (before.send_time !== row.send_time) row.activated_at = new Date().toISOString();
+  // сменили время или получателей — сегодня задним числом не досылаем
+  const key = (x) => JSON.stringify([x.send_time, x.audience, x.recipients]);
+  if (key(before) !== key(row)) row.activated_at = new Date().toISOString();
   return must(await db.from('campaigns').update(row).eq('id', c.id).select().single());
 }
 

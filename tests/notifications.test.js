@@ -59,7 +59,7 @@ async function withTelegram(reply, fn) {
 const CID = '11111111-1111-4111-8111-111111111111';
 const reminder = (extra) => ({
   id: CID, kind: 'recurring', title: 'Запишем сегодняшний день?', body: '{осталось}', send_time: '20:00', weekdays: [1, 2, 3, 4, 5, 6, 7],
-  only_incomplete: true, button_text: 'Записать', button_target: 'add', active: true, activated_at: '2026-12-01T00:00:00Z', created_at: '2026-12-01', ...extra
+  only_incomplete: true, audience: 'all', recipients: [], button_text: 'Записать', button_target: 'add', active: true, activated_at: '2026-12-01T00:00:00Z', created_at: '2026-12-01', ...extra
 });
 const at = (hm) => new Date('2026-12-19T' + hm + ':00Z'); // Москва = UTC+3, суббота
 
@@ -220,4 +220,17 @@ test('кнопка: экран приложения, своя ссылка, бе
   assert.equal(campaignError(c()), '');
   assert.equal(campaignError(c({ button_target: 'none', button_text: '' })), '');
   for (const bad of [{ button_text: ' ' }, { button_target: 'x' }, { button_target: 'url', button_url: 'javascript:alert(1)' }, { button_target: 'url', button_url: 'http://a.b' }]) assert.ok(campaignError(c(bad)));
+});
+
+test('постоянная выбранным: уходит только им', async () => {
+  const run = async (extra) => {
+    const db = fakeDb({ bot_users: [1, 2, 3].map((i) => ({ tg_id: i, user_id: 'u' + i, blocked_at: null })), profiles: [1, 2, 3].map((i) => ({ id: 'u' + i, onboarded_at: 'x' })), campaigns: [reminder(extra)] });
+    let ids;
+    await withTelegram(() => null, async (calls) => { await runRecurring(db, Infinity, at('17:00')); ids = calls.map((c) => c.body.chat_id); });
+    return ids;
+  };
+  assert.deepEqual(await run({ audience: 'selected', recipients: [2] }), [2]);
+  assert.deepEqual(await run({ audience: 'selected', recipients: [] }), []);
+  assert.deepEqual(await run({ audience: 'all' }), [1, 2, 3]);
+  assert.ok(campaignError(reminder({ audience: 'selected', recipients: [] })));
 });
