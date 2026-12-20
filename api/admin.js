@@ -9,7 +9,7 @@
 // Записи дневника сюда не попадают: админке они не нужны.
 import { BODY_MAX, campaignError, localClock } from '../src/domain/notifications.js';
 import { isAdmin, issueToken, readToken } from './_lib/admin-auth.js';
-import { adminDb, allRows, drainQueue, ensureWebhook, fillUsernames, must, sendTest, webhookSecret } from './_lib/notify.js';
+import { adminDb, allRows, drainQueue, ensureWebhook, fillUsernames, must, sendTest } from './_lib/notify.js';
 
 export const config = { maxDuration: 60 };
 const ACCOUNTS_LIMIT = 50;

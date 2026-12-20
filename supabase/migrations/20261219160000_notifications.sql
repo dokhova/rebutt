@@ -28,7 +28,7 @@ create table if not exists public.campaigns (
   only_incomplete boolean not null default false,                      -- не отправлять, если день уже записан
   active          boolean not null default false,
   activated_at    timestamptz,
-  audience        text not null default 'all' check (audience in ('all', 'selected', 'test')) -- test: проба себе, в истории не показываем,
+  audience        text not null default 'all' check (audience in ('all', 'selected', 'test')), -- test: проба себе, в истории не показываем
   created_by      bigint,
   created_at      timestamptz not null default now()
 );
