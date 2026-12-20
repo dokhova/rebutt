@@ -685,8 +685,3 @@ button.onb-back { background: var(--btn-glass); border: 1px solid var(--line-2);
 .ffield label { position: absolute; left: 16px; top: 19px; font-size: 16px; line-height: 20px; color: rgba(255, 255, 255, .88); text-shadow: none; pointer-events: none; transition: top .15s, font-size .15s; }
 .ffield input:focus + label, .ffield input:not(:placeholder-shown) + label { top: 8px; font-size: 12px; line-height: 14px; }
 .onb-block .onb-error { color: #FFE7E0; padding: 0 4px; margin-top: -6px; }
-
-/* друзья: процент комфорта под каждым кружком (на главной) */
-.fr-card .fr-av { height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
-.fr-card .fr-add { height: 40px; align-self: flex-start; }
-.fr-pct { margin-top: 3px; font-family: var(--font-dot); font-weight: 800; font-size: 11px; line-height: 13px; color: var(--ink); white-space: nowrap; position: relative; z-index: 1; }
