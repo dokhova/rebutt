@@ -24,7 +24,7 @@ const countOf = async (q) => { const { count, error } = await q; if (error) thro
 async function reachable(db) {
   const [users, off] = await Promise.all([
     allRows(() => db.from('bot_users').select('tg_id').is('blocked_at', null).order('tg_id')),
-    allRows(() => db.from('campaign_prefs').select('tg_id').not('disabled_at', 'is', null).order('tg_id').order('campaign_id'))
+    allRows(() => db.from('campaign_prefs').select('tg_id, campaigns!inner(audience)').neq('campaigns.audience', 'test').not('disabled_at', 'is', null).order('tg_id').order('campaign_id'))
   ]);
   const skip = new Set(off.map((p) => p.tg_id));
   return users.map((u) => u.tg_id).filter((id) => !skip.has(id));
@@ -54,7 +54,7 @@ async function accounts(db, rawQ) {
   const { data, count, error } = await query.order('last_seen_at', { ascending: false, nullsFirst: false }).order('tg_id').limit(ACCOUNTS_LIMIT);
   if (error) throw new Error(error.message);
   const ids = data.map((u) => u.tg_id), users = data.map((u) => u.user_id).filter(Boolean);
-  const off = ids.length ? must(await db.from('campaign_prefs').select('tg_id').in('tg_id', ids).not('disabled_at', 'is', null)) : [];
+  const off = ids.length ? must(await db.from('campaign_prefs').select('tg_id, campaigns!inner(audience)').neq('campaigns.audience', 'test').in('tg_id', ids).not('disabled_at', 'is', null)) : [];
   const ready = users.length ? must(await db.from('profiles').select('id').in('id', users).not('onboarded_at', 'is', null)) : [];
   const offIds = new Set(off.map((p) => p.tg_id)), readyIds = new Set(ready.map((p) => p.id));
   return { total: count || 0, accounts: data.map((u) => ({ ...u, muted: offIds.has(u.tg_id), onboarded: readyIds.has(u.user_id) })) };
