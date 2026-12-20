@@ -61,6 +61,19 @@ async function signInWithTelegram() {
   }
 }
 
+/** Отмечает заход и часовой пояс — чтобы бот напоминал по местному времени. Ошибки не важны: повторится при следующем запуске */
+export async function touchTelegram() {
+  const initData = telegramInitData();
+  if (!supabase || !initData) return;
+  const token = await getAccessToken();
+  if (!token) return;
+  await fetch(API_BASE + '/api/auth/telegram', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ initData, touch: true, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  }).catch(() => {});
+}
+
 /** JWT для запросов к /api */
 export async function getAccessToken() {
   if (!supabase) return '';

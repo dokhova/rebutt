@@ -319,7 +319,7 @@ export async function wipeAll() {
   clearLocal();
   clearPhotos();
   return withUser(async (u) => {
-    const tables = ['gut_entries', 'meals', 'period_days', 'water_days', 'analytics_events', 'consents'];
+    const tables = ['gut_entries', 'meals', 'period_days', 'water_days', 'analytics_events', 'consents', 'bot_users'];
     const results = await Promise.all(tables.map((t) => run('wipe ' + t, supabase.from(t).delete().eq('user_id', u.id))));
     try {
       const { data: files } = await supabase.storage.from(PHOTO_BUCKET).list(u.id, { limit: 1000 });

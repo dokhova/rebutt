@@ -22,7 +22,7 @@
 ### Запуск и навигация
 | Событие | Когда | Свойства |
 |---|---|---|
-| `app_opened` | открытие приложения | `is_returning`, `local_days`, `start_param` (метка из ссылки `t.me/<бот>?startapp=<метка>`, иначе пусто) |
+| `app_opened` | открытие приложения | `is_returning`, `local_days`, `start_param` (метка из ссылки `t.me/<бот>?startapp=<метка>`, иначе пусто; из рассылок бота — `<вид>_<экран>`: `remind_add` — напоминание записать день, `regular_…` — другая постоянная, `news_…` — разовая) |
 | `screen_viewed` | показ экрана (кроме онбординга) | `screen_name` |
 | `nav_clicked` | переход между экранами | `to`, `from` (`today` / `add_entry` / `insights` / `profile`), `source` (`tab` / `avatar` / `back` / `empty_day` / `today_summary` — тап по показателю на главной) |
 | `day_selected` | выбор дня: календарь в шапке «Сегодня» или неделя в инсайтах | `days_ago`, `direction` (`calendar` / `prev` / `next`), `has_data` |
@@ -46,7 +46,7 @@
 ### Запись дня (экран «+»)
 | Событие | Когда | Свойства |
 |---|---|---|
-| `nav_clicked` (`to: add_entry`) | нажат «+» — открыт экран «Запись» | `from` — экран под шторкой, `source` (`tab` / `empty_day` / `home_hero` — «Первая запись» в карточке комфорта, когда за 7 дней записей нет) |
+| `nav_clicked` (`to: add_entry`) | нажат «+» — открыт экран «Запись» | `from` — экран под шторкой, `source` (`tab` / `empty_day` / `bot` — кнопка под рассылкой бота / `home_hero` — «Первая запись» в карточке комфорта, когда за 7 дней записей нет) |
 | `add_section_opened` | «+» в плитке на главной — модалка раздела | `section` (`stool` / `food` / `water`) |
 | `add_sheet_closed` | «+» закрыли без сохранения («×», затемнение, крестик, «Назад»); черновик остаётся | `has_draft` |
 | `add_draft_restored` | при запуске восстановлен незаконченный черновик «+» | `has_stool`, `has_food`, `has_water`, `food_state` (`pick` / `done`) |
