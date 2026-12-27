@@ -12,6 +12,7 @@
 import { SYMPTOM_OK } from './catalog.js';
 import { addDays, diffDays } from './dates.js';
 import { hasData } from './score.js';
+import { isDayMeal } from './meal.js';
 import { dailyTargets } from './targets.js';
 
 const MAX = 3;
@@ -27,9 +28,11 @@ const FOODS = [
 ];
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const foodsOf = (meal) => {
-  const name = String(meal.name || '').trim();
-  const known = FOODS.filter(([re]) => re.test(name)).map(([, label]) => label);
-  return known.length || !name || name.length > 24 ? known : [cap(name)];
+  const name = String(meal.name || '').trim(), whole = isDayMeal(meal);
+  // еда за день: продукты ищем в описании, а название («Еда за день») продуктом не считаем
+  const text = whole ? name + '\n' + (meal.note || '') : name;
+  const known = FOODS.filter(([re]) => re.test(text)).map(([, label]) => label);
+  return known.length || whole || !name || name.length > 24 ? known : [cap(name)];
 };
 
 const norm = (d) => ({ gut: [], meals: [], water: 0, ...(d || {}) });
@@ -54,7 +57,10 @@ function foodStats(days) {
   const stats = new Map();
   for (const d of days) {
     const seen = new Map();
-    for (const m of d.meals) for (const f of foodsOf(m)) if (!seen.has(f) || m.time < seen.get(f)) seen.set(f, m.time);
+    for (const m of d.meals) {
+      const time = isDayMeal(m) ? '00:00' : m.time; // за день — когда именно ели, неизвестно: берём все отметки дня
+      for (const f of foodsOf(m)) if (!seen.has(f) || time < seen.get(f)) seen.set(f, time);
+    }
     for (const [food, time] of seen) {
       const after = { ...d, gut: d.gut.filter((g) => g.time >= time) };
       if (!after.gut.length) continue; // после еды ничего не отмечено — сравнивать не с чем

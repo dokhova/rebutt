@@ -1,7 +1,7 @@
 // «Инсайты»: средний показатель за последние 7 дней (сегодня — последний столбик), столбики по дням (стекло), две плитки статистики, наблюдение ИИ.
 import { IS_DEMO } from '../config.js';
 import { parseKey, addDays, MONTHS_GEN, WEEKDAYS_SHORT } from '../domain/dates.js';
-import { gutScore, symptomsOf, toneOf, hasData, TONE_WORD } from '../domain/score.js';
+import { gutScore, weekComfort, symptomsOf, toneOf, hasData, TONE_WORD } from '../domain/score.js';
 import { cycleDay, daysToLuteal, unpredictable } from '../domain/cycle.js';
 import { splitSentences } from '../domain/text.js';
 import { friendsInsightsView } from './friends.js';
@@ -19,7 +19,7 @@ export function insightsView(app) {
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(first, i));
   const pastDays = days.filter((k) => k >= start && k <= last).length;
   const typeCount = {};
-  let stools = 0, normal = 0, symptomDays = 0, fiberSum = 0, meals = 0, idxSum = 0, idxDays = 0, dataDays = 0;
+  let stools = 0, normal = 0, symptomDays = 0, dataDays = 0;
 
   const bars = days.map((k) => {
     const d = parseKey(k), dow = WEEKDAYS_SHORT[(d.getDay() + 6) % 7];
@@ -27,22 +27,21 @@ export function insightsView(app) {
     if (before) return { dow, value: '', pct: 0, fillCls: 'gbar-fill', dayCls: 'gbar-day off', title: d.getDate() + ' ' + MONTHS_GEN[d.getMonth()] + ': до начала дневника' };
     const day = app.day(k), sc = k > todayK ? null : gutScore(day);
     for (const g of day.gut) if (g.type > 0) { stools++; typeCount[g.type] = (typeCount[g.type] || 0) + 1; if (g.type === 3 || g.type === 4) normal++; }
-    for (const m of day.meals) { fiberSum += Number(m.fiber) || 0; meals++; }
     if (symptomsOf(day).length) symptomDays++;
-    if (sc) { idxSum += sc.idx; idxDays++; }
     if (hasData(day)) dataDays++;
     return {
       dow,
-      value: sc ? sc.idx : '',
+      value: sc ? sc.comfort : '',
       // высота столбика: 30 % → пусто, 100 % → полный; сегодня — лаймовый
-      pct: sc ? Math.max(BAR_MIN_PCT, Math.round((sc.idx - 30) / 70 * 100)) : 0,
+      pct: sc ? Math.max(BAR_MIN_PCT, Math.round((sc.comfort - 30) / 70 * 100)) : 0,
       fillCls: 'gbar-fill' + (k === last ? ' today' : ''),
       dayCls: 'gbar-day' + (k === last ? ' today' : ''),
-      title: d.getDate() + ' ' + MONTHS_GEN[d.getMonth()] + (sc ? ': ' + sc.idx + '%' : ': нет данных')
+      title: d.getDate() + ' ' + MONTHS_GEN[d.getMonth()] + (sc ? ': ' + sc.comfort + '%' : ': нет данных')
     };
   });
 
-  const avg = idxDays ? Math.round(idxSum / idxDays) : null;
+  // та же цифра, что на главной («Комфорт за 7 дней»), — формула одна: domain/score.js → weekComfort
+  const week = weekComfort(s.log, last, addDays), avg = week ? week.value : null;
   const normalPct = stools ? Math.round(normal / stools * 100) : null;
   // «Чаще всего» — тип, который отмечали чаще за неделю (при равенстве — ближе к норме, к 4)
   const topType = Object.keys(typeCount).map(Number)
@@ -69,7 +68,6 @@ export function insightsView(app) {
     symptomDays,
     pastDays,
     symptomDaysText: symptomDays + ' из ' + pastDays,
-    fiberAvg: meals ? (fiberSum / meals).toFixed(1).replace('.', ',') + ' г' : '—',
     noticed: noticedText(app, todayK, { dataDays, normalPct, symptomDays }),
     // только пока фаза «перед месячными» впереди; при «Разном» цикле и кормлении — без прогнозов
     showCycleNote: cdToday > 0 && cdToday < p.len - 11 && !p.coc && !p.lastApprox && !unpredictable(p),
@@ -90,7 +88,7 @@ function noticedText(app, todayK, stats) {
   const s = app.state;
   if (IS_DEMO) {
     const pizza = gutScore(app.day('2026-09-24'));
-    return 'После пиццы — ' + (pizza ? pizza.idx : '—') + '%, в дни с овсянкой — от 80%.';
+    return 'После пиццы — ' + (pizza ? pizza.comfort : '—') + '%, в дни с овсянкой — от 90%.';
   }
   // от ИИ — только первое предложение: внизу экрана должно быть коротко
   if (s.insights && s.insights.noticed && s.insights.date === todayK) return splitSentences(s.insights.noticed)[0] || s.insights.noticed;
