@@ -1097,8 +1097,10 @@ export default class App extends Component {
   async requestMeal({ photo, note, previous }) {
     let image;
     if (photo) image = await compressImage(await (await fetch(photo)).blob());
-    const s = this.state;
-    const r = await analyzeFood({ image, note, previous, context: foodContext(s.profile, s.log, this.entryDay()) });
+    const s = this.state, k = this.entryDay(), d = this.day(k);
+    // жидкость из этой же несохранённой записи тоже считается — иначе ИИ пишет «воды пока 0»
+    const log = { ...s.log, [k]: { ...d, water: Math.max(0, (d.water || 0) + (s.form.water || 0)) } };
+    const r = await analyzeFood({ image, note, previous, context: foodContext(s.profile, log, k) });
     if (r.is_food === false) throw new Error('Не похоже на еду — попробуйте другое фото или опишите блюдо словами');
     return normalizeMeal(r);
   }

@@ -8,6 +8,7 @@ import { gutScore, symptomsOf, emptyDay, hasData, fiberOf, waterOf } from './sco
 import { cycleDay, cyclePhase, periodLen } from './cycle.js';
 import { goalLabels, validHeight, validWeight } from './profile.js';
 import { dailyTargets } from './targets.js';
+import { isDayMeal } from './meal.js';
 
 const DETAIL_DAYS = 30;
 const TOP_MEALS = 8;
@@ -49,7 +50,7 @@ function aiDay(k, r) {
   const stress = r.gut.filter((g) => g.stress != null).map((g) => g.stress);
   if (stress.length) out.stress = stress.map((v) => v + '/10');
   if (r.meals.length) {
-    out.meals = r.meals.map((m) => m.time + ' ' + m.name + ': ' + m.kcal + ' ккал, Б' + (m.protein || 0) + ' Ж' + (m.fat || 0) + ' У' + (m.carbs || 0) + ', клетчатка ' + m.fiber + ' г' + (m.note ? ' (' + m.note + ')' : ''));
+    out.meals = r.meals.map((m) => (isDayMeal(m) ? 'за весь день' : m.time) + ' ' + m.name + ': ' + m.kcal + ' ккал, Б' + (m.protein || 0) + ' Ж' + (m.fat || 0) + ' У' + (m.carbs || 0) + ', клетчатка ' + m.fiber + ' г' + (m.note ? ' (' + m.note + ')' : ''));
     out.fiber_g = fiberOf(r);
   }
   if (waterOf(r)) out.water_ml = waterOf(r);
@@ -71,7 +72,7 @@ function aiSummary(log, todayK) {
     }
     if (r.gut.some((g) => g.type === 0) && !r.gut.some((g) => g.type > 0)) noStoolDays++;
     for (const s of symptomsOf(r)) symptoms[s] = (symptoms[s] || 0) + 1;
-    for (const m of r.meals) meals[m.name] = (meals[m.name] || 0) + 1;
+    for (const m of r.meals) if (!isDayMeal(m)) meals[m.name] = (meals[m.name] || 0) + 1;
     if (sc) scores.push(sc.idx);
     if (waterOf(r)) water.push(waterOf(r));
     if (fiberOf(r) != null) fiber.push(fiberOf(r));

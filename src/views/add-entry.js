@@ -9,7 +9,7 @@ import { dailyTargets } from '../domain/targets.js';
 import { litres } from '../domain/suggestions.js';
 import { mealCard } from './meal-card.js';
 import { dayMonth, addDays, parseKey, WEEKDAYS_FULL } from '../domain/dates.js';
-import { gutScore } from '../domain/score.js';
+import { weekComfort } from '../domain/score.js';
 import { cycleDay, periodLen } from '../domain/cycle.js';
 import { dayStrip, stripRef, STRIP_DAYS } from './cycle-form.js';
 import { noCyclePhases } from '../domain/profile.js';
@@ -24,7 +24,9 @@ export function addEntryView(app) {
   const s = app.state, f = s.form, p = s.profile, todayK = app.today(), dayK = app.entryDay();
   const isToday = dayK === todayK;
   const today = app.day(dayK);
-  const scoreNow = gutScore(today), scorePreview = gutScore(app.draftDay(today).day);
+  // тот же «Комфорт за 7 дней», что на главной: после «Сохранить» там будет ровно эта цифра
+  const comfortWith = (d) => weekComfort({ ...s.log, [dayK]: d }, dayK, addDays);
+  const scoreNow = comfortWith(today), scorePreview = comfortWith(app.draftDay(today).day);
 
   const { stool: stoolFilled, food: foodFilled, water: waterFilled } = draftSections(f);
   const sheet = s.addSheet || 'all';
@@ -85,7 +87,7 @@ export function addEntryView(app) {
     onNote: (e) => app.setForm({ note: e.target.value }),
     growNote,
     // пример прямо в поле: что и как писать, чтобы ИИ посчитал точнее
-    notePlaceholder: 'Например: гречка с курицей',
+    notePlaceholder: 'Блюдо или вся еда за день',
     onPhoto: (e) => {
       const file = e.target.files && e.target.files[0];
       e.target.value = ''; // чтобы можно было выбрать то же фото повторно
@@ -106,8 +108,8 @@ export function addEntryView(app) {
     fixLabel: f.fixing ? 'Пересчитываем…' : 'Пересчитать',
     applyFix: () => app.applyFoodFix(),
 
-    scoreNow: scoreNow ? scoreNow.idx + '%' : '—',
-    scorePreview: scorePreview ? scorePreview.idx + '%' : '—',
+    scoreNow: scoreNow ? scoreNow.value + '%' : '—',
+    scorePreview: scorePreview ? scorePreview.value + '%' : '—',
     save: () => app.saveEntry()
   };
 }

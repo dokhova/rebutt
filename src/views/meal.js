@@ -1,5 +1,6 @@
 // Сохранённое блюдо: карточка, уточнение (ИИ пересчитает), удаление.
 import { dayMonth } from '../domain/dates.js';
+import { isDayMeal } from '../domain/meal.js';
 import { mealCard } from './meal-card.js';
 
 export function mealView(app) {
@@ -8,7 +9,7 @@ export function mealView(app) {
   return {
     mealMissing: false,
     mealFound: true,
-    mealWhen: dayMonth(me.day) + ', ' + meal.time,
+    mealWhen: dayMonth(me.day) + ', ' + (isDayMeal(meal) ? 'за день' : meal.time),
     card: mealCard(meal),
     fix: me.fix,
     onFix: (e) => app.setMealFix(e.target.value),

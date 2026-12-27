@@ -25,6 +25,18 @@ export function normalizeMeal(r) {
   };
 }
 
+/**
+ * Описана еда за весь день, а не один приём: «за день», утро + обед и т. п. или список от трёх строк.
+ * Время такой записи — когда её внесли, а не когда ели, поэтому на него не опираемся.
+ */
+const DAY_PARTS = [/утр|завтрак/i, /обед|дн[её]м/i, /вечер|ужин/i];
+export function isDayMeal(m) {
+  const note = String((m && m.note) || '');
+  if (/(за|весь) день/i.test(note + ' ' + ((m && m.name) || ''))) return true;
+  if (DAY_PARTS.filter((re) => re.test(note)).length >= 2) return true;
+  return note.split('\n').filter((l) => l.trim()).length >= 3;
+}
+
 const grams = (v) => String(v).replace('.', ',') + ' г';
 
 /** Ячейки БЖУ + клетчатка для карточки блюда (калории — в строке под названием) */

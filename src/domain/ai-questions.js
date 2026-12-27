@@ -6,6 +6,7 @@
 import { AI_SUGGESTED_QUESTIONS, SYMPTOM_OK } from './catalog.js';
 import { weekComfort, fiberOf } from './score.js';
 import { dailyTargets } from './targets.js';
+import { isDayMeal } from './meal.js';
 import { cycleDay, cycleHint, isPeriodDay, unpredictable } from './cycle.js';
 
 const MAX = 3;
@@ -73,7 +74,7 @@ export function aiQuestions(profile, log, todayK, addDays) {
   // 6. Частое блюдо — как оно на меня действует
   const meals = days.flatMap((d) => d.meals || []);
   const counts = {};
-  for (const m of meals) { const n = (m.name || '').trim(); if (n) counts[n] = (counts[n] || 0) + 1; }
+  for (const m of meals) { if (isDayMeal(m)) continue; const n = (m.name || '').trim(); if (n) counts[n] = (counts[n] || 0) + 1; }
   const topMeal = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   if (topMeal && topMeal[1] >= REPEAT_DAYS) add('Как «' + topMeal[0] + '» влияет на мой кишечник?');
 

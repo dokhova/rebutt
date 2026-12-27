@@ -4,7 +4,7 @@
 
 import { supabase, getUser } from './supabase.js';
 import { IS_DEMO } from '../config.js';
-import { addDays, diffDays } from '../domain/dates.js';
+import { addDays, diffDays, keyOf } from '../domain/dates.js';
 import { normalizeMeal } from '../domain/meal.js';
 import { validHeight, validWeight } from '../domain/profile.js';
 import { clearPhotos } from './photos.js';
@@ -22,7 +22,10 @@ export function loadLocal() {
   if (IS_DEMO) return null;
   try {
     const raw = localStorage.getItem(LS_STATE);
-    return raw ? JSON.parse(raw) : null;
+    const saved = raw ? JSON.parse(raw) : null;
+    // lastAgo — «дней назад», за время между запусками устаревает: пересчитываем от даты начала
+    if (saved && saved.profile && saved.lastStart) saved.profile.lastAgo = Math.max(0, diffDays(keyOf(new Date()), saved.lastStart));
+    return saved;
   } catch (_) { return null; }
 }
 
@@ -32,7 +35,7 @@ export function saveLocal(profile, log) {
     // фото еды живут в IndexedDB (services/photos.js) и в Supabase Storage; в localStorage — только путь (photoPath)
     const clean = {};
     for (const k of Object.keys(log)) clean[k] = { ...log[k], meals: (log[k].meals || []).map((m) => ({ ...m, photo: '' })) };
-    localStorage.setItem(LS_STATE, JSON.stringify({ profile, log: clean }));
+    localStorage.setItem(LS_STATE, JSON.stringify({ profile, log: clean, lastStart: addDays(keyOf(new Date()), -(profile.lastAgo || 0)) }));
   } catch (_) { /* переполнено или запрещено — не критично */ }
 }
 

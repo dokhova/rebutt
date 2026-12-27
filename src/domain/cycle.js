@@ -7,17 +7,25 @@ export const periodLen = (profile) => profile.perLen || 5;
 /** Цикл с неточными прогнозами: сама выбрала «Разный» или кормит грудью — овуляцию и «скоро месячные» не предсказываем */
 export const unpredictable = (profile) => !!(profile.irregular || profile.feeding);
 
+/** Сколько дней после обычной длины ещё считаем; при «Разном» цикле и кормлении — до UNPREDICTABLE_MAX дней всего */
+const CYCLE_LATE_MAX = 14, UNPREDICTABLE_MAX = 60;
+
 /**
  * День цикла для дня `dayK`. 0 — цикл не учитывается или дата начала неизвестна.
  * profile.lastAgo — сколько дней назад от сегодня начались последние месячные.
  * После начала счёт идёт без перескока: если месячные задерживаются, будет 30-й, 31-й… день, а не снова 1-й.
+ * Но не бесконечно: сильно позже обычного срока (CYCLE_LATE_MAX) начало, скорее всего, просто не отметили — тогда 0,
+ *   и вместо «84-й день» приложение просит указать начало.
  * Дни раньше последнего начала относятся к прошлому циклу — их считаем по длине цикла назад.
  */
 export function cycleDay(profile, dayK, todayK) {
   if (!profile.cycle || profile.lastUnknown || profile.pregnant || profile.menopause) return 0;
   const sinceStart = diffDays(dayK, todayK) + profile.lastAgo;
-  if (sinceStart >= 0) return sinceStart + 1;
   const len = profile.len;
+  if (sinceStart >= 0) {
+    const max = unpredictable(profile) ? UNPREDICTABLE_MAX : len + CYCLE_LATE_MAX;
+    return sinceStart + 1 > max ? 0 : sinceStart + 1;
+  }
   return ((sinceStart % len) + len) % len + 1;
 }
 
