@@ -17,12 +17,15 @@ export const SOURCES = {
   // идеи из «Что может помочь» (domain/suggestions.js)
   footstool: { label: 'Подставка под ноги: Modi R. M. и др. J Clin Gastroenterol, 2019', url: 'https://pubmed.ncbi.nlm.nih.gov/30346317/' },
   kiwi: { label: 'Киви и псиллиум: Gearry R. и др. Am J Gastroenterol, 2023', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10226473/' },
-  coffee: { label: 'Кофе и кишечник: Brown S. R. и др. Gut, 1990', url: 'https://pubmed.ncbi.nlm.nih.gov/2338272/' },
-  phone: { label: 'Телефон в туалете: исследование в PLOS One, 2025 (Harvard Gazette)', url: 'https://news.harvard.edu/gazette/story/2025/09/does-this-cellphone-habit-raise-risk-of-hemorrhoids' },
   walk: { label: 'Прогулка после еды при вздутии, 2021', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8035544/' },
   air: { label: 'NIDDK. Gas in the digestive tract: как глотать меньше воздуха', url: 'https://www.niddk.nih.gov/health-information/digestive-diseases/gas-digestive-tract/treatment' },
-  breathing: { label: 'Дыхание животом при вздутии: Chakraborty S. Open Medicine, 2025', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12658723/' },
-  plants: { label: 'Разные растения и микробы: American Gut Project, UC San Diego', url: 'https://microsetta.ucsd.edu/30-plants-per-week/' },
+  prunes: { label: 'Чернослив и псиллиум: Attaluri A. и др. Aliment Pharmacol Ther, 2011', url: 'https://www.aafp.org/pubs/afp/issues/2012/1101/ot14.html' },
+  rye: { label: 'Ржаной хлеб: Holma R. и др. J Nutr, 2010', url: 'https://pubmed.ncbi.nlm.nih.gov/20089780/' },
+  flax: { label: 'Лён и лактулоза: Sun J. и др. Asia Pac J Clin Nutr, 2020', url: 'https://pubmed.ncbi.nlm.nih.gov/32229443/' },
+  donat: { label: 'Вода Donat Mg: Bothe G. и др. Eur J Nutr, 2015 (оплатил производитель)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5334415/' },
+  hold: { label: 'Если откладывать: Klauser A. G. и др. Dig Dis Sci, 1990', url: 'https://doi.org/10.1007/BF01536418' },
+  nhs_constipation: { label: 'NHS. Constipation: что можно сделать самому', url: 'https://www.nhs.uk/conditions/constipation/' },
+  nhs_bloating: { label: 'NHS. Bloating: как уменьшить вздутие', url: 'https://www.nhs.uk/symptoms/bloating/' },
   colon_day: { label: 'Кишечник в течение суток: Gut, 1987', url: 'https://pubmed.ncbi.nlm.nih.gov/3817580/' }
 };
 
@@ -62,7 +65,7 @@ export function infoCards(t) {
     }],
     tips: [{
       title: 'Откуда эти идеи',
-      text: 'Мы смотрим на твои записи за две недели и добавляем то, что проверяли в исследованиях. Часть из них небольшие, поэтому это идеи, а не правила. Совпадение в записях ещё не причина. Кровь или чёрный цвет стула, сильная боль, похудание без причины, изменения стула, которые не проходят, — повод обратиться к специалисту.',
+      text: 'После каждой записи мы сверяем её с прошлыми и подбираем совет. Берём только то, что проверили в исследованиях или советуют ВОЗ и NHS. Часть исследований небольшие, поэтому это идеи, а не правила. Совпадение в записях ещё не причина. Кровь или чёрный цвет стула, сильная боль, похудание без причины, изменения стула, которые не проходят, — повод обратиться к специалисту.',
       sources: ['nhs_bowel'] // плюс источники советов, которые сейчас на экране (views/shell.js)
     }]
   };

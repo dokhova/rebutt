@@ -104,6 +104,8 @@
 |---|---|---|
 | `ai_insights_generated` | получен совет дня + наблюдение | `latency_ms`, `days_count` |
 | `ai_insights_failed` | ошибка | `error` |
+| `tip_shown` | личный совет пересчитан после записи | `card` (id из domain/evidence.js), `seen` (что заметили), `by_ai`, `care`, `latency_ms` |
+| `tip_failed` | ИИ не ответил, показан готовый текст | `error` |
 | `assistant_opened` | открыта панель ИИ-помощника | `from` (`dock` — круглая кнопка рядом с меню) |
 | `assistant_image_attached` | к вопросу приложено фото | `file_type`, `size_kb` |
 | `ai_question_asked` | вопрос помощнику | `source` (`suggestion` / `custom`), `turn` (номер сообщения в диалоге), `length`, `has_image` |
