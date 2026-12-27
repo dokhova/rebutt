@@ -6,6 +6,7 @@ import { dailyTargets } from '../domain/targets.js';
 import { mealSummary, mealTint, isDayMeal } from '../domain/meal.js';
 import { parseKey, addDays, dayMonth, WEEKDAYS_SHORT, WEEKDAYS_FULL } from '../domain/dates.js';
 import { gutScore, weekComfort, toneOf, fiberOf, waterOf, hasData } from '../domain/score.js';
+import { tipPlan, tipRows } from '../domain/personal-tip.js';
 import { suggestionsFor, litres } from '../domain/suggestions.js';
 import { cycleDay, cycleHint, isPeriodDay, unpredictable } from '../domain/cycle.js';
 import { DEMO_TIP_CALM } from '../domain/demo.js';
@@ -120,8 +121,17 @@ function metrics(sc, day, app, targets, dc) {
   };
 }
 
+/** Сегодня — сверка последней записи и личный совет (App.refreshTip); пока ИИ пишет — одна строка о том, что происходит */
+const TIP_WAIT = [{ id: 'wait', icon: 'ai', tone: 'mild', title: 'Сверяем запись с прошлыми', text: 'Пара секунд, и здесь будет совет.', sources: [] }];
+function personalTips(s) {
+  if (s.tipLoading) return TIP_WAIT;
+  if (s.tip && s.tip.day === s.selected && s.tip.rows.length) return s.tip.rows;
+  const rows = tipRows(tipPlan(s.log, s.selected, s.profile, s.tipHistory));
+  return rows.length ? rows : null;
+}
+
 /** Советы по записям на выбранный день. Прошлый день без записей — пусто: там приглашение дополнить. */
-const ownTips = (s, day, isToday) => (hasData(day) || isToday ? suggestionsFor({ ...s.log, [s.selected]: day }, s.selected, s.profile).slice(0, MAX_TIPS) : []);
+const ownTips = (s, day, isToday) => (isToday && personalTips(s)) || (hasData(day) || isToday ? suggestionsFor({ ...s.log, [s.selected]: day }, s.selected, s.profile).slice(0, MAX_TIPS) : []);
 
 /** Источники советов, которые сейчас на экране, — для карточки «?» (views/shell.js) */
 export const tipSources = (app) => {
@@ -129,15 +139,9 @@ export const tipSources = (app) => {
   return [...new Set(ownTips(s, app.day(s.selected), s.selected === app.today()).flatMap((t) => t.sources))];
 };
 
-/** «Что может помочь»: сначала советы по записям человека (domain/suggestions.js — с фактом и источником),
- *  потом, если место осталось, совет ИИ; пусто — заготовка */
+/** «Что может помочь»: сегодня — личный совет, для прошлых дней — готовые (domain/suggestions.js); пусто — заготовка */
 function tipsOf(s, day, sc, tone, isToday) {
   const items = ownTips(s, day, isToday);
-  const ai = s.insights;
-  if (isToday && ai && ai.date === s.selected && items.length) {
-    const aiTips = ai.tips && ai.tips.length ? ai.tips : ai.tipTitle ? [ai.tipTitle] : [];
-    aiTips.forEach((title, i) => items.push({ id: 'ai' + i, icon: 'ai', tone: 'calm', title, text: '' }));
-  }
   if (!items.length) {
     const [title, text] = !hasData(day) ? EMPTY_TIPS[isToday ? 'today' : 'past'] : FALLBACK_TIPS[tone] || FALLBACK_TIPS.mild;
     items.push({ id: 'fallback', icon: 'calm', tone: 'mild', title, text: IS_DEMO && tone === 'calm' && sc ? DEMO_TIP_CALM : text });

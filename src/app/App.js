@@ -17,7 +17,7 @@ import { splitSentences } from '../domain/text.js';
 import { DEMO_TODAY, demoLog, demoProfile, demoFriends, DEMO_ANSWERS, DEMO_ANSWER_DEFAULT } from '../domain/demo.js';
 import * as store from '../services/store.js';
 import { track, flush, identifyUser, setPersonProps, setScreen, resetAnalytics } from '../services/analytics.js';
-import { analyzeFood, askAI, getInsights, generateMealImage } from '../services/ai.js';
+import { analyzeFood, askAI, getInsights, getTip, generateMealImage } from '../services/ai.js';
 import * as friendsApi from '../services/friends.js';
 import { compressImage, photoForStorage } from '../services/image.js';
 import { putPhoto, deletePhoto, getPhotos, withPhotos, mealIds } from '../services/photos.js';
@@ -25,6 +25,8 @@ import { readDraft, writeDraft, readDraftPhoto, writeDraftPhoto } from '../servi
 import { draftForStorage, restoreDraft, draftSections, isDraftEmpty } from '../domain/draft.js';
 import { exportCSV, openDoctorReport } from '../services/export.js';
 import { isTelegram, openTelegramLink, syncBackButton, telegramUser, hapticSelection, homeScreenPlatform, canAddToHomeScreen, checkHomeScreenStatus, addToHomeScreen, onHomeScreenAdded, telegramStartParam, requestBotWriteAccess, showSettingsButton } from '../services/telegram.js';
+import { tipPlan, tipRows } from '../domain/personal-tip.js';
+import { readTip, writeTip, tipKey } from '../services/tip.js';
 import { homePromptSnoozed } from '../domain/home-prompt.js';
 import { newCycleStartAgo, cycleStarts, learnedLength, CYCLE_LEN_BUCKETS } from '../domain/cycle.js';
 import { clearStripScroll } from '../views/cycle-form.js';
@@ -45,6 +47,8 @@ const readFriendsCache = () => { try { const v = JSON.parse(localStorage.getItem
 /** Как часто обновлять друзей с сервера, пока приложение открыто */
 const FRIENDS_REFRESH_MS = 60000;
 const TOAST_MS = 3500;
+/** Подряд идущие правки записи — один пересчёт совета */
+const TIP_DELAY_MS = 500;
 const EXAMPLE_SCAN_MS = 1600;
 const PROFILE_SAVE_DELAY_MS = 700;
 const DRUM_ROW_PX = 40;
@@ -176,6 +180,8 @@ export default class App extends Component {
       form: draft || blankForm(),
       askText: '',
       insights: readInsightsCache(), insightsLoading: false,
+      // личный совет: tip — { key, day, rows }, tipHistory — что уже показывали: [{ day, id }]
+      ...(IS_DEMO ? { tip: null, tipHistory: [] } : readTip()), tipLoading: false,
       toast: '',
       exampleN: 0,
       // трекинг с друзьями (views/friends.js): null — ещё не загружали; { group: null | { code }, me, members }
@@ -293,6 +299,8 @@ export default class App extends Component {
     }
     if ((prev.log !== s.log || prev.profile !== s.profile) && s.profile.onboardedAt) store.saveLocal(s.profile, s.log);
     if (prev.form !== s.form) this.saveDraft(prev.form);
+    // каждая новая или исправленная запись — новая сверка
+    if ((prev.log !== s.log || prev.profile !== s.profile || prev.booting !== s.booting) && s.profile.onboardedAt) this.scheduleTip();
   }
 
   // ---------- черновик «+» на устройстве: переживает закрытие шторки и перезапуск приложения ----------
@@ -351,7 +359,7 @@ export default class App extends Component {
     }
     setScreen(SCREEN_EVENT_NAME[s.screen]);
     track('screen_viewed', { screen_name: SCREEN_EVENT_NAME[s.screen] });
-    if (s.screen === 'today' || s.screen === 'insights') { this.refreshInsights(); this.loadFriends(); }
+    if (s.screen === 'today' || s.screen === 'insights') { this.refreshInsights(); this.scheduleTip(); this.loadFriends(); }
     if (s.screen === 'today') this.maybeShowHomePrompt();
   }
 
@@ -769,7 +777,7 @@ export default class App extends Component {
     this.setState({
       onbPeriodPicked: false, onbPerLenPicked: false, onbCycleLenPicked: false,
       screen: 'onboarding', onbStep: 'consent', consent: false, legal: null, assistant: false, mealEdit: null, entryEdit: null, waterEdit: null, chat: [],
-      profile: blankProfile(), log: {}, form: blankForm(), insights: null, friends: null, friendsModal: null
+      profile: blankProfile(), log: {}, form: blankForm(), insights: null, tip: null, tipHistory: [], tipLoading: false, friends: null, friendsModal: null
     });
     this.showToast(ok ? 'Данные удалены' : 'Удалено на устройстве, сервер не ответил');
   }
@@ -1598,6 +1606,42 @@ export default class App extends Component {
   }
 
   /** «Совет на сегодня» и «ИИ заметил». Кэшируется до изменения данных или до следующего дня. */
+  scheduleTip() {
+    if (IS_DEMO) return;
+    clearTimeout(this.tipTimer);
+    this.tipTimer = setTimeout(() => this.refreshTip(), TIP_DELAY_MS);
+  }
+
+  /**
+   * Личный совет: сверяем последнюю запись с прошлыми (domain/personal-tip.js), ИИ пишет текст по проверенной карточке.
+   * Данные не менялись — остаётся прежний. ИИ не ответил — показываем готовый текст той же карточки.
+   */
+  async refreshTip() {
+    const s = this.state, k = this.today();
+    if (s.booting || !s.profile.onboardedAt) return;
+    const plan = tipPlan(s.log, k, s.profile, s.tipHistory);
+    if (!plan.care && !plan.candidates.length) { this.tipRun = null; if (s.tip || s.tipLoading) this.setState({ tip: null, tipLoading: false }); return; }
+    const key = tipKey(k, s.log, s.profile);
+    if (this.tipRun === key || (s.tip && s.tip.key === key)) return;
+    this.tipRun = key;
+    const startedAt = Date.now();
+    let ai = null;
+    if (!plan.care) {
+      this.setState({ tipLoading: true });
+      try { ai = await getTip({ seen: plan.seen, candidates: plan.candidates, context: buildAiContext(s.profile, s.log, k) }); }
+      catch (e) { track('tip_failed', { error: String(e.message || e).slice(0, 120) }); }
+      if (this.tipRun !== key) return; // пока ждали, появилась новая запись
+    }
+    this.tipRun = null;
+    const rows = tipRows(plan, ai), id = rows[rows.length - 1].id;
+    // за день в истории один совет — последний: правки одной записи не расходуют запас
+    const tipHistory = [...this.state.tipHistory.filter((h) => h.day !== k), { day: k, id }].slice(-60);
+    const tip = { key, day: k, rows };
+    writeTip({ tip, tipHistory });
+    this.setState({ tip, tipHistory, tipLoading: false });
+    track('tip_shown', { card: id, seen: plan.seen[0] ? plan.seen[0].id : null, by_ai: !!ai, care: !!plan.care, latency_ms: Date.now() - startedAt });
+  }
+
   async refreshInsights() {
     const s = this.state;
     if (IS_DEMO || s.insightsLoading || !s.profile.onboardedAt) return;

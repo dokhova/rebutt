@@ -141,8 +141,15 @@ tests/                         тесты domain/
 | `POST /api/food` | `{ image?: dataURL, note?, previous?, context }` | `{ is_food, name, kcal, protein, fat, carbs, fiber, tone, tip }` |
 | `POST /api/ask` | `{ question, image?, history?, context }` | `{ answer }` |
 | `POST /api/insights` | `{ context }` | `{ tip_title, tip_text, noticed }` |
+| `POST /api/tip` | `{ seen, candidates, context }` | `{ card_id, title, text, seen_title, seen_text }` |
 
 `context` строит `domain/ai-context.js`. Ответы модели приходят строго по JSON-схеме (structured outputs).
+
+**«Что может помочь» сегодня** — личный совет после каждой записи:
+1. `domain/personal-tip.js` сверяет запись с прошлыми (`observe`), смотрит, помог ли прошлый совет, и подбирает до 5 карточек (`tipPlan`). Показанные за 30 дней не возвращаются.
+2. `/api/tip` — ИИ выбирает карточку и пишет текст. Факты только из `domain/evidence.js` (исследования и рекомендации ВОЗ, NHS); числа, обещания и запрещённые слова отсекает `checkTip`. Оговорки (`caution`) добавляются кодом.
+3. Боль, жидкий стул, красный или очень тёмный цвет — без ИИ и юмора: бережный текст про специалиста.
+Новый совет — новая карточка с источником уровня `rct` или `guide`.
 
 **Что ИИ знает о пользователе** (`buildAiContext`, для `/api/ask` и `/api/insights`):
 - `profile` — возраст, пол, рост, вес, цели из онбординга и профиля (`goals`) и своими словами (`own_goal`), беременность, КОК, день и фаза цикла, личные ориентиры `daily_targets` (вода, клетчатка), дата начала. Имя не передаётся.

@@ -83,7 +83,7 @@ function patterns(days, loose) {
 
   const both = days.filter((d) => stressed(d) && symsOf(d).size).length;
   const tense = days.filter(stressed).length;
-  if (both >= 2 && both / tense >= 2 / 3) out.push({ id: 'stress_gut', icon: 'calm', tone: 'sens', title: 'Живот слышит твой стресс', text: 'В напряжённые дни он чаще даёт о себе знать. Пара минут медленного дыхания животом — простой способ это проверить', sources: ['breathing'] });
+  if (both >= 2 && both / tense >= 2 / 3) out.push({ id: 'stress_gut', icon: 'calm', tone: 'sens', title: 'Живот слышит твой стресс', text: 'В напряжённые дни он чаще даёт о себе знать. Может, совпадение, но заметное' });
 
   const good = foods.find((f) => f.good >= 3 && f.good / f.n >= 0.75);
   if (good) out.push({ id: 'food_good', icon: 'fiber', tone: 'calm', title: good.food + ' и спокойный живот', text: 'В дни с такой едой ты чаще отмечаешь, что всё ровно' });
@@ -99,13 +99,8 @@ function patterns(days, loose) {
 const IDEAS = [
   { id: 'footstool', when: 'hard', goal: 'stool', icon: 'calm', tone: 'mild', title: 'Подставка под ноги в туалете', text: 'Колени выше бёдер — и тужиться меньше. Проверили на добровольцах', sources: ['footstool'] },
   { id: 'kiwi', when: 'hard', goal: 'stool', icon: 'fiber', tone: 'calm', title: 'Киви на перекус', text: 'Пара киви в день помогала стулу не хуже, чем псиллиум — известная клетчатка', sources: ['kiwi'] },
-  { id: 'coffee', when: 'hard', goal: 'stool', icon: 'warm', tone: 'mild', title: 'Кофе будит и кишечник', text: 'У некоторых он оживает через несколько минут. Без кофеина тоже работает', sources: ['coffee'], skip: (p) => p.pregnant || p.feeding },
-  { id: 'phone', when: 'hard', goal: 'stool', icon: 'calm', tone: 'mild', title: 'Туалет без телефона', text: 'С телефоном там засиживаются заметно чаще, а кишечнику долгое сидение ни к чему', sources: ['phone'] },
   { id: 'walk', when: 'gas', goal: 'bloat', icon: 'walk', tone: 'calm', title: 'Короткая прогулка после еды', text: 'В исследовании при вздутии она помогла не хуже средств из аптеки', sources: ['walk'] },
-  { id: 'air', when: 'gas', goal: 'bloat', icon: 'slow', tone: 'mild', title: 'День без жвачки и газировки', text: 'С ними глотаешь лишний воздух, и часть его остаётся в животе', sources: ['air'] },
-  { id: 'breath', when: 'gas', goal: 'bloat', icon: 'calm', tone: 'mild', title: 'Подышать животом', text: 'Несколько минут медленного дыхания — и вздутие у участников исследования слабело', sources: ['breathing'] },
-  { id: 'breath', when: 'stress', icon: 'calm', tone: 'mild', title: 'Подышать животом', text: 'Кишечник и мозг всё время на связи. Медленное дыхание — способ сказать обоим, что всё спокойно', sources: ['breathing'] },
-  { id: 'plants', when: 'food', goal: 'food', icon: 'fiber', tone: 'calm', title: 'Что-то новое с грядки', text: 'Чем больше разных растений в тарелке за неделю, тем разнообразнее микробы внутри. Орехи и специи тоже считаются', sources: ['plants'] }
+  { id: 'air', when: 'gas', goal: 'bloat', icon: 'slow', tone: 'mild', title: 'День без жвачки и газировки', text: 'С ними глотаешь лишний воздух, и часть его остаётся в животе', sources: ['air'] }
 ];
 
 /** Что заметили — начало строки под советом: так видно, почему он именно сейчас */
@@ -170,7 +165,6 @@ export function suggestionsFor(log, k, profile = {}) {
 
   // цели — и когда записей ещё нет; потом просто интересное, если еду отмечают
   rotate(IDEAS.filter((i) => goals.has(i.goal) && fits(i)), k).forEach(add);
-  if (!loose && week.some((d) => d.meals.length)) IDEAS.filter((i) => i.when === 'food').forEach(add);
   return out;
 }
 
