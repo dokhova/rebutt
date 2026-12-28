@@ -1,11 +1,10 @@
 // Жидкость за выбранный день: поправить стаканами (как на «+») или удалить запись.
-import { WATER_STEPS } from '../domain/catalog.js';
+import { WATER_STEPS, cupsCount } from '../domain/catalog.js';
 import { dailyTargets } from '../domain/targets.js';
 import { litres } from '../domain/suggestions.js';
 import { dayMonth } from '../domain/dates.js';
 
 const STEP_ML = 250;
-const CUPS = 8;
 
 export function waterView(app) {
   const w = app.state.waterEdit, goal = dailyTargets(app.state.profile).waterMl;
@@ -16,7 +15,7 @@ export function waterView(app) {
     weGoal: 'из ' + litres(goal) + ' л за день',
     weOf: '/ ' + litres(goal) + ' л',
     // стаканы по 250 мл: тап по стакану n — за день n × 250 мл
-    weCups: Array.from({ length: CUPS }, (_, i) => ({
+    weCups: Array.from({ length: cupsCount(w.ml) }, (_, i) => ({
       cls: 'cup' + (i < Math.round(w.ml / STEP_ML) ? ' on' : ''),
       label: 'Стакан ' + (i + 1) + ' — ' + litres((i + 1) * STEP_ML) + ' л за день',
       tap: () => app.setWaterEditCups(i + 1)

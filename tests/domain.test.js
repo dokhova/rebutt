@@ -422,3 +422,9 @@ test('советы: нет записей — по целям; нет и цел�
   assert.deepEqual(ids({}), []);
   assert.deepEqual(ids({}, { goals: ['weight'] }), []);
 });
+
+import { cupsCount } from '../src/domain/catalog.js';
+
+test('стаканы: после двух литров появляется следующий ряд, максимум 5 л', () => {
+  assert.deepEqual([0, 1750, 2000, 3750, 4000, 5000, 6000].map(cupsCount), [8, 8, 16, 16, 20, 20, 24]);
+});
