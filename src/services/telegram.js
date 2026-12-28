@@ -68,6 +68,12 @@ export function hapticSelection() {
   if (app && app.isVersionAtLeast('6.1') && app.HapticFeedback) app.HapticFeedback.selectionChanged();
 }
 
+/** Мягкий толчок, когда запись сохранилась */
+export function hapticSaved() {
+  const app = getTelegram();
+  if (app && app.isVersionAtLeast('6.1') && app.HapticFeedback) app.HapticFeedback.impactOccurred('soft');
+}
+
 /** В браузере сохраняем стандартное поведение ссылки, включая модификаторы клика. */
 export function openTelegramLink(url, event, support = false) {
   const app = getTelegram();
