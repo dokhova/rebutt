@@ -4,6 +4,7 @@
 
 import { Component } from '../core/runtime.js';
 import { installSheetDrag, animateSheetClose } from '../core/sheet-drag.js';
+import { celebrate, canCelebrate } from '../core/celebrate.js';
 import { newId } from '../core/id.js';
 import { APP_NAME, SUPPORT_URL, LEGAL_DOCS, LEGAL_VERSION, IS_DEMO, BOT_USERNAME } from '../config.js';
 import { keyOf, addDays, diffDays, nowHM, dayMonth } from '../domain/dates.js';
@@ -24,7 +25,7 @@ import { putPhoto, deletePhoto, getPhotos, withPhotos, mealIds } from '../servic
 import { readDraft, writeDraft, readDraftPhoto, writeDraftPhoto } from '../services/draft.js';
 import { draftForStorage, restoreDraft, draftSections, isDraftEmpty } from '../domain/draft.js';
 import { exportCSV, openDoctorReport } from '../services/export.js';
-import { isTelegram, openTelegramLink, syncBackButton, telegramUser, hapticSelection, homeScreenPlatform, canAddToHomeScreen, checkHomeScreenStatus, addToHomeScreen, onHomeScreenAdded, telegramStartParam, requestBotWriteAccess, showSettingsButton } from '../services/telegram.js';
+import { isTelegram, openTelegramLink, syncBackButton, telegramUser, hapticSelection, hapticSaved, homeScreenPlatform, canAddToHomeScreen, checkHomeScreenStatus, addToHomeScreen, onHomeScreenAdded, telegramStartParam, requestBotWriteAccess, showSettingsButton } from '../services/telegram.js';
 import { tipPlan, tipRows } from '../domain/personal-tip.js';
 import { readTip, writeTip, tipKey } from '../services/tip.js';
 import { homePromptSnoozed } from '../domain/home-prompt.js';
@@ -1326,11 +1327,16 @@ export default class App extends Component {
     const { day, gut, meal } = this.draftDay(before);
     const scoreAfter = gutScore(day);
     const isFirstEntry = !Object.values(this.state.log).some(hasData);
-    const log = { ...this.state.log, [k]: day };
+    const logWas = this.state.log, log = { ...logWas, [k]: day };
 
     this.draftPhotoPending = false;
     this.setState({ log, form: blankForm(), screen: 'today', selected: k, addSheet: null });
-    this.showToast('Сохранено');
+    if (canCelebrate()) {
+      const was = weekComfort(logWas, k, addDays), now = weekComfort(log, k, addDays);
+      const show = { type: f.stool === 'had' ? f.type : 0, from: was ? was.value : 0, to: now ? now.value : 0 };
+      requestAnimationFrame(() => { if (this.state.screen === 'today') celebrate(show); });
+      setTimeout(hapticSaved, show.type ? 1085 : 520); // в момент, когда форма села на место
+    } else this.showToast('Сохранено');
 
     // картинка ИИ ещё рисуется — допишем её к уже сохранённому блюду, когда придёт
     if (meal && this.artJob && f.art === 'loading') Object.assign(this.artJob, { day: k, mealId: meal.id });
