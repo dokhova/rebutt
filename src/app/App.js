@@ -923,7 +923,7 @@ export default class App extends Component {
 
   addWater(ml) {
     const saved = this.day(this.entryDay()).water || 0;
-    const water = Math.max(-saved, Math.min(5000, (this.state.form.water || 0) + ml));
+    const water = Math.max(-saved, Math.min(WATER_MAX_ML - saved, (this.state.form.water || 0) + ml));
     if (water === this.state.form.water) return;
     this.setForm({ water });
     track('water_changed', { step_ml: ml, draft_ml: water });

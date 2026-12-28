@@ -74,9 +74,34 @@ test('iOS: полный экран — запрос при запуске и д�
     assert.equal(requests, 3, 'дальше не повторяем');
     handlers.activated();
     assert.equal(requests, 3, 'возврат в приложение позже 4 с — тоже без запроса');
-    assert.deepEqual(result, { platform: 'ios', version: '9.1', fullscreen: false, expanded: true, error: 'UNSUPPORTED' });
+    assert.deepEqual(result, { platform: 'ios', version: '9.1', fullscreen: false, expanded: true, error: 'UNSUPPORTED', answered: true, host: '' });
   } finally {
     if (original === undefined) delete globalThis.Telegram;
     else globalThis.Telegram = original;
+  }
+});
+
+test('полный экран без отступов от Telegram: включается запас сверху, пришли отступы — снимается', () => {
+  const original = globalThis.Telegram, realDoc = globalThis.document;
+  const handlers = {}, dataset = {};
+  const app = {
+    platform: 'android', version: '9.6', initData: 'signed-data', isFullscreen: true, contentSafeAreaInset: { top: 0 },
+    isVersionAtLeast: (v) => v !== '8.0', ready() {}, expand() {}, disableVerticalSwipes() {},
+    onEvent(name, fn) { handlers[name] = fn; }
+  };
+  try {
+    globalThis.document = { documentElement: { dataset } };
+    globalThis.Telegram = { WebApp: app };
+    initTelegram();
+    assert.equal(dataset.tgFull, 'blind');
+    app.contentSafeAreaInset = { top: 46 };
+    handlers.contentSafeAreaChanged();
+    assert.equal(dataset.tgFull, undefined);
+    app.isFullscreen = false; app.contentSafeAreaInset = { top: 0 };
+    handlers.fullscreenChanged();
+    assert.equal(dataset.tgFull, undefined);
+  } finally {
+    if (realDoc === undefined) delete globalThis.document; else globalThis.document = realDoc;
+    if (original === undefined) delete globalThis.Telegram; else globalThis.Telegram = original;
   }
 });

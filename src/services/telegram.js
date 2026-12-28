@@ -6,13 +6,14 @@ export function getTelegram() {
 
 export function isTelegram() { return !!getTelegram(); }
 
-/** onViewResult — что вышло с полным экраном (через 4 с после запуска): { platform, version, fullscreen, expanded, error } */
+/** onViewResult — что вышло с полным экраном (через 4 с после запуска): { platform, version, fullscreen, expanded, error, answered, host } */
 export function initTelegram(onViewResult) {
   const app = getTelegram();
   if (!app) return;
   app.ready();
   // платформа — для поправок в CSS (на Android другой отступ меню снизу)
   if (app.platform && typeof document !== 'undefined') document.documentElement.dataset.platform = app.platform;
+  watchInsets(app);
   app.expand();
   if (app.isVersionAtLeast('7.7')) app.disableVerticalSwipes();
   // На телефоне — на весь экран (Bot API 8.0). Кнопки Telegram «Закрыть» и «⋯» остаются поверх сверху,
@@ -22,6 +23,22 @@ export function initTelegram(onViewResult) {
     ensureFullscreen(app, (r) => onViewResult && onViewResult({ platform: app.platform, version: app.version, ...r }));
   }
   // цвета шапки и фона Telegram ставит services/theme.js (applyTheme) — под выбранную тему
+}
+
+/**
+ * По ссылке с mode=fullscreen Telegram сразу открывает на весь экран, а отступы под свои кнопки присылает отдельно — и иногда не присылает
+ * (новые версии не общаются со страницей, если её адрес не совпал с адресом мини-аппа в BotFather: rebutt.app → www.rebutt.app).
+ * Тогда шапка уезжает под кнопки Telegram. data-tg-full="blind" включает запас в tokens.css; пришли отступы — снимаем.
+ */
+function watchInsets(app) {
+  if (typeof document === 'undefined') return;
+  const sync = () => {
+    const blind = !!app.isFullscreen && !(app.contentSafeAreaInset && app.contentSafeAreaInset.top > 0);
+    if (blind) document.documentElement.dataset.tgFull = 'blind';
+    else delete document.documentElement.dataset.tgFull;
+  };
+  if (typeof app.onEvent === 'function') ['fullscreenChanged', 'safeAreaChanged', 'contentSafeAreaChanged'].forEach((e) => app.onEvent(e, sync));
+  sync();
 }
 
 const FULLSCREEN_RETRY_MS = [400, 1200];
@@ -34,21 +51,22 @@ const FULLSCREEN_WINDOW_MS = 4000;
  * onResult({ fullscreen, expanded, error }) — один раз через 4 с: что получилось (для аналитики).
  */
 function ensureFullscreen(app, onResult) {
-  let error = '';
+  let error = '', answered = false; // answered — Telegram вообще отвечает странице
   const startedAt = Date.now();
   const attempt = () => {
     if (app.isFullscreen) return;
     try { app.expand(); app.requestFullscreen(); } catch (e) { error = String(e && e.message || e); }
   };
   if (typeof app.onEvent === 'function') {
-    app.onEvent('fullscreenFailed', (e) => { error = (e && e.error) || 'failed'; });
+    app.onEvent('fullscreenChanged', () => { answered = true; });
+    app.onEvent('fullscreenFailed', (e) => { answered = true; error = (e && e.error) || 'failed'; });
     app.onEvent('activated', () => { if (Date.now() - startedAt < FULLSCREEN_WINDOW_MS) attempt(); });
   }
   attempt();
   FULLSCREEN_RETRY_MS.forEach((ms) => setTimeout(attempt, ms));
   // ещё одна попытка — на первом касании (iOS может ждать действия пользователя); один раз, чтобы не дёргать экран
   if (typeof document !== 'undefined') document.addEventListener('pointerdown', attempt, { once: true, capture: true });
-  if (onResult) setTimeout(() => onResult({ fullscreen: !!app.isFullscreen, expanded: !!app.isExpanded, error }), FULLSCREEN_WINDOW_MS);
+  if (onResult) setTimeout(() => onResult({ fullscreen: !!app.isFullscreen, expanded: !!app.isExpanded, error, answered, host: globalThis.location ? globalThis.location.host : '' }), FULLSCREEN_WINDOW_MS);
 }
 
 /** Шапка Telegram — цвет верха фона (--bg-top), фон под приложением — низ (--bg): под меню и при перетягивании */

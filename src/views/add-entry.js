@@ -3,7 +3,7 @@
 // Черновик общий: «Сохранить» сохраняет всё, что отмечено.
 // Черновик переживает закрытие шторки и перезапуск приложения (App.saveDraft), «Очистить» на карточках — начать заново.
 // Значения попадают в общий view вместе с экраном под шторкой — имена ключей не должны пересекаться с views/today.js и др.
-import { MEAL_TINT, WATER_STEPS } from '../domain/catalog.js';
+import { MEAL_TINT, WATER_STEPS, CUP_ML, cupsCount } from '../domain/catalog.js';
 import { stoolBlockView } from './stool-block.js';
 import { dailyTargets } from '../domain/targets.js';
 import { litres } from '../domain/suggestions.js';
@@ -55,7 +55,7 @@ export function addEntryView(app) {
     cycleRow: cycleRow(app, p, todayK),
 
     // стаканы: тап по стакану n — за день n × 250 мл
-    cups: Array.from({ length: CUPS }, (_, i) => ({
+    cups: Array.from({ length: cupsCount(totalWater) }, (_, i) => ({
       cls: 'cup' + (i < cupsFull ? ' on' : ''), label: 'Стакан ' + (i + 1) + ' — ' + litres((i + 1) * CUP_ML) + ' л за день',
       tap: () => app.setWaterCups(i + 1)
     })),
@@ -114,7 +114,6 @@ export function addEntryView(app) {
   };
 }
 
-const CUPS = 8, CUP_ML = 250;
 /** «Сегодня, 25 октября», «Вчера, 24 октября», «Пятница, 23 октября» */
 function dayLabel(k, todayK) {
   if (k === todayK) return 'Сегодня, ' + dayMonth(k);

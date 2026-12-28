@@ -97,6 +97,13 @@ export const STRESS_LABELS = ['Нет', 'Низкий', 'Умеренный', '�
 export const stressWord = (v) => (v <= 0 ? 'Нет' : v <= 3 ? 'Низкий' : v <= 6 ? 'Умеренный' : v <= 9 ? 'Высокий' : 'Очень высокий');
 
 /** Быстрые кнопки в разделе «Жидкости» на экране «+»: [мл, подпись] */
+/** Стаканы жидкости: ряд — 8 штук (2 л). Все полные — появляется следующий ряд, до 5 л за день */
+export const CUP_ML = 250, CUPS_IN_ROW = 8, CUPS_MAX = 20;
+export const cupsCount = (ml) => {
+  const full = Math.round(ml / CUP_ML);
+  return Math.max(full, Math.min(CUPS_MAX, (Math.floor(full / CUPS_IN_ROW) + 1) * CUPS_IN_ROW));
+};
+
 export const WATER_STEPS = [
   [250, 'Стакан'],
   [150, 'Чашка'],

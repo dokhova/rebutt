@@ -90,6 +90,9 @@
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
 }
 
+/* Полный экран, но Telegram не прислал отступы (services/telegram.js → watchInsets): держим запас под строку состояния и его кнопки */
+[data-tg-full="blind"] { --safe-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px), 36px) + 46px); }
+
 [data-theme="dark"] {
   color-scheme: dark;
 
