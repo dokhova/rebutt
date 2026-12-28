@@ -62,19 +62,26 @@ const REG_PENALTY = 8;
  * нет записей о стуле/самочувствии.
  *   value  — взвешенное среднее дневного комфорта (по самочувствию); если отмечено ≥ 4 дней,
  *            а стула меньше 3 раз за неделю — мягко меньше: −8 за каждый недостающий раз
+ *            День «стула не было» цифру не поднимает: идёт не выше среднего остальных дней, а симптомы
+ *            в такой день снижают её как обычно. Других дней нет — берём его самочувствие
  *   days   — сколько дней недели с записями
  *   stools — сколько раз был стул за неделю
  */
 export function weekComfort(log, k, addDays) {
   let sum = 0, wsum = 0, days = 0, stools = 0;
+  const none = []; // дни «стула не было»: [комфорт, вес]
   for (let i = 0; i < WEEK_DAYS; i++) {
     const d = log && log[addDays(k, -i)];
     const sc = d && d.gut && d.gut.length ? gutScore({ ...emptyDay(), ...d }) : null;
     if (!sc) continue;
     const w = i === 0 ? DAY_WEIGHT : 1;
-    sum += sc.comfort * w; wsum += w; days++; stools += sc.n;
+    days++; stools += sc.n;
+    if (sc.had && !sc.n) { none.push([sc.comfort, w]); continue; }
+    sum += sc.comfort * w; wsum += w;
   }
   if (!days) return null;
+  const rest = wsum ? sum / wsum : Infinity;
+  for (const [comfort, w] of none) { sum += Math.min(comfort, rest) * w; wsum += w; }
   let value = sum / wsum;
   if (days >= REG_MIN_DAYS && stools < REG_MIN_STOOLS) value -= REG_PENALTY * (REG_MIN_STOOLS - stools);
   return { value: Math.max(0, Math.round(value)), days, stools };

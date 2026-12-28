@@ -285,6 +285,17 @@ test('комфорт за 7 дней: стула меньше 3 раз при 4+
   assert.equal(weekComfort({ '2026-11-09': none() }, '2026-11-09', addDays).value, 92);
 });
 
+test('комфорт за 7 дней: день без стула не поднимает цифру, а симптомы в нём снижают', () => {
+  const past = { '2026-11-08': dw([g(2, ['Вздутие', 'Тяжесть'])]), '2026-11-07': dw([g(4)]), '2026-11-06': dw([g(3, ['Вздутие'])]) };
+  const T = '2026-11-09', was = weekComfort(past, T, addDays).value;
+  const withToday = (d) => weekComfort({ ...past, [T]: dw([d]) }, T, addDays).value;
+  assert.equal(was, 68);
+  assert.equal(withToday(g(0)), was);
+  assert.equal(withToday(g(0, ['Всё хорошо'])), was);
+  assert.ok(withToday(g(0, ['Вздутие', 'Боль'])) < was);
+  assert.ok(withToday(g(4)) > was);
+});
+
 import { aiQuestions } from '../src/domain/ai-questions.js';
 import { AI_SUGGESTED_QUESTIONS } from '../src/domain/catalog.js';
 
