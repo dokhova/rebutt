@@ -43,6 +43,8 @@ const INSIGHTS_V = 4; // 3 — два персональных совета tips
 const LS_HOME_PROMPT = 'gt_home_prompt';
 /** Код приглашения, по которому уже входили: повторный запуск по той же ссылке не возвращает в группу, из которой вышли */
 const LS_FRIEND_JOIN = 'gt_friend_join';
+const LS_BOT_ASKED = 'gt_bot_asked';
+const BOT_ASK_EVERY_MS = 3 * 864e5; // отказались — снова спрашиваем не раньше, чем через 3 дня
 const LS_FRIENDS = 'gt_friends'; // последнее состояние «с друзьями» — блок на главной показывается сразу, без ожидания сервера
 const readFriendsCache = () => { try { const v = JSON.parse(localStorage.getItem(LS_FRIENDS) || 'null'); return v && Array.isArray(v.members) ? v : null; } catch (_) { return null; } };
 /** Как часто обновлять друзей с сервера, пока приложение открыто */
@@ -254,7 +256,7 @@ export default class App extends Component {
     const p = patch.profile || s.profile;
     if (p.onboardedAt) setPersonProps(profileTraits(p));
     this.maybeJoinFromLink();
-    touchTelegram();
+    if (!p.onboardedAt || !this.askBotAccessAgain()) touchTelegram();
     if (p.onboardedAt) this.openFromBot();
   }
 
@@ -577,12 +579,30 @@ export default class App extends Component {
     });
     flush();
     // Открыли прямой ссылкой (без /start) — бот не может писать. Просим разрешение сразу после «Начать».
-    requestBotWriteAccess().then((allowed) => {
-      if (allowed != null) track('bot_write_access', { allowed });
-      touchTelegram();
-    });
+    this.askBotAccess('onboarding');
     // пришли по приглашению друга — входим в группу сразу после онбординга
     this.maybeJoinFromLink();
+  }
+
+  /** Просит разрешение боту писать. Разрешили — сервер присылает приветствие, и у человека появляется чат с ботом */
+  askBotAccess(source) {
+    if (IS_DEMO) return;
+    try { localStorage.setItem(LS_BOT_ASKED, String(Date.now())); } catch (_) { /* приватный режим */ }
+    requestBotWriteAccess().then((allowed) => {
+      if (allowed != null) track('bot_write_access', { allowed, source });
+      touchTelegram({ welcome: allowed === true });
+    });
+  }
+
+  /** Разрешения всё ещё нет (отказались или закрыли приложение, не ответив) — спрашиваем при следующем заходе */
+  askBotAccessAgain() {
+    const user = telegramUser();
+    if (!user || user.allows_write_to_pm) return false;
+    let asked = 0;
+    try { asked = Number(localStorage.getItem(LS_BOT_ASKED)) || 0; } catch (_) { return false; }
+    if (Date.now() - asked < BOT_ASK_EVERY_MS) return false;
+    this.askBotAccess('return');
+    return true;
   }
 
   // ================= профиль =================

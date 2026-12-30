@@ -5,11 +5,13 @@
 //
 // { initData, touch: true, tz } → { ok } — приложение открыли с уже готовой сессией: обновляем ник, часовой пояс
 // и время захода в bot_users (для рассылок), новую сессию не выдаём.
+// welcome: true — человек только что разрешил боту писать: бот присылает приветствие, если его ещё не было.
 //
 // Нужны переменные окружения: TELEGRAM_BOT_TOKEN, SUPABASE_SECRET_KEY,
 // VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY.
 import { createClient } from '@supabase/supabase-js';
 import { verifyInitData } from '../_lib/telegram.js';
+import { welcomeOnce } from '../_lib/welcome.js';
 import { validTz } from '../../src/domain/notifications.js';
 
 export const config = { maxDuration: 30 };
@@ -50,6 +52,7 @@ export default async function handler(req, res) {
       const user = data && data.user;
       if (!user || String(user.user_metadata?.telegram_id) !== String(tgUser.id)) return res.status(401).json({ error: 'Сессия недействительна' });
       await saveBotUser(admin, tgUser, user.id, body.tz);
+      if (body.welcome === true) await welcomeOnce(admin, botToken, req, tgUser.id);
       return res.status(200).json({ ok: true });
     }
     // Технический email: письма на него не отправляются, нужен только как логин в Supabase

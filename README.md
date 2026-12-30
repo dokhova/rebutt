@@ -55,12 +55,12 @@ npx vercel dev               # фронт + /api на http://localhost:3000
 ### 4. Telegram
 @BotFather → `/mybots` → бот → **Bot Settings → Menu Button** → URL приложения.
 Прямая ссылка на приложение (без чата с ботом): **Bot Settings → Configure Mini App → Enable Mini App** → URL приложения, ссылка — `https://t.me/<бот>?startapp` (с меткой источника: `?startapp=promo1`, попадает в `app_opened.start_param`).
-Открывшие по прямой ссылке не нажимают /start, поэтому после онбординга приложение просит разрешение боту писать (`requestWriteAccess`).
+Открывшие по прямой ссылке не нажимают /start, поэтому после онбординга приложение просит разрешение боту писать (`requestWriteAccess`). Разрешили — бот сразу присылает приветствие (один раз, `bot_users.welcomed_at`), и чат с ним появляется в списке. Нужна миграция `20261230180000_bot_welcomed.sql`.
 **Россия.** Свой домен на Vercel у части российских провайдеров не грузится без VPN, а адрес `*.vercel.app` того же проекта открывается. Поэтому в BotFather (Menu Button и Configure Mini App) лучше указывать `https://<проект>.vercel.app` и тот же адрес — в переменной `MINIAPP_URL` (кнопка «Старт» в приветствии).
 
 **Админка рассылок**: `https://<домен>/admin`. Ссылку для входа присылает бот в ответ на `/admin` (только администраторам). Нужны миграции `20261219160000_notifications.sql` и `20261219160100_notifications_cron.sql`; подробнее — `docs/ARCHITECTURE.md`, «Рассылки бота».
 
-**Приветствие в боте** (зацикленное видео + текст + кнопка «Старт» на /start): после деплоя один раз открыть в браузере `https://<домен>/api/bot?setup=<TELEGRAM_BOT_TOKEN>` — должно вернуть `"ok": true`. Текст — `WELCOME` в `api/bot.js`, видео — `public/bot/welcome-loop.mp4`, запасная картинка — `public/bot/welcome-3.jpg`.
+**Приветствие в боте** (зацикленное видео + текст + кнопка «Старт» на /start): после деплоя один раз открыть в браузере `https://<домен>/api/bot?setup=<TELEGRAM_BOT_TOKEN>` — должно вернуть `"ok": true`. Текст — `WELCOME` в `api/_lib/welcome.js`, видео — `public/bot/welcome-loop.mp4`, запасная картинка — `public/bot/welcome-3.jpg`.
 В Telegram пользователь входит по своему аккаунту (`/api/auth/telegram`): данные привязаны к Telegram id, имя и аватар берутся из Telegram.
 
 ## Где что менять

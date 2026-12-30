@@ -41,7 +41,7 @@
 | `consent_accepted` | согласие принято | `version`, `documents` |
 | `legal_doc_opened` | открыт документ (внутри приложения) | `doc` (`terms` / `privacy` / `consent`), `source` (`onboarding` / `profile` / `legal_link`) |
 | `onboarding_completed` | онбординг завершён | свойства персоны + `skipped`, `duration_sec` |
-| `bot_write_access` | ответ на окно Telegram «Разрешить боту писать вам?» после онбординга (только в Telegram) | `allowed` |
+| `bot_write_access` | ответ на окно Telegram «Разрешить боту писать вам?» (только в Telegram); если разрешение уже было — сразу `true` без окна | `allowed`, `source` (`onboarding` — после онбординга, `return` — повторно при заходе, не чаще раза в 3 дня) |
 
 ### Запись дня (экран «+»)
 | Событие | Когда | Свойства |
