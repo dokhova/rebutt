@@ -149,11 +149,12 @@ async function invite(admin, user, proposed) {
   throw fail(500, 'Не получилось создать приглашение');
 }
 
+/** → рассылка бота (Promise) — ждём её вместе с ответом, а не до него; null — уже в группе */
 async function join(admin, req, user, code) {
   const { data: group } = await admin.from('friend_groups').select('id').eq('code', String(code || '').toUpperCase()).maybeSingle();
   if (!group) throw fail(404, 'Приглашение не найдено — попросите прислать новую ссылку');
   const current = await membership(admin, user.id);
-  if (current === group.id) return { joined: false };
+  if (current === group.id) return { notify: null };
   const rows = await membersOf(admin, group.id);
   if (rows.length >= FRIENDS_MAX + 1) throw fail(409, 'В этой группе уже 5 человек — больше не помещается');
   if (current) await removeMember(admin, user.id); // была своя группа — переходим в новую
@@ -161,10 +162,10 @@ async function join(admin, req, user, code) {
   const ins = await admin.from('friend_members').insert({ user_id: user.id, group_id: group.id, name, tg_id: tgIdOf(user) });
   if (ins.error) throw fail(500, ins.error.message);
   // остальным — «Олег теперь с вами», новичку — с кем он
-  await Promise.all(rows.map((r) => botMessage(req, r.tg_id, name + ' теперь трекает с вами в rebutt. Отмечайтесь каждый день — серия растёт, когда отметились все.')));
+  const messages = rows.map((r) => botMessage(req, r.tg_id, name + ' теперь трекает с вами в rebutt. Отмечайтесь каждый день — серия растёт, когда отметились все.'));
   const names = rows.map((r) => firstName(r.name));
-  await botMessage(req, tgIdOf(user), 'Ты трекаешь вместе с ' + names.join(', ') + '. Друзья видят только, отметился ли ты за день, и комфорт кишечника в процентах.');
-  return { joined: true };
+  messages.push(botMessage(req, tgIdOf(user), 'Ты трекаешь вместе с ' + names.join(', ') + '. Друзья видят только, отметился ли ты за день, и комфорт кишечника в процентах.'));
+  return { notify: Promise.all(messages) };
 }
 
 async function remind(admin, req, user, ids, todayK) {
@@ -198,7 +199,10 @@ export default async function handler(req, res) {
     switch (body.action) {
       case 'state': out = await state(admin, user, todayK, tz); break;
       case 'invite': out = await invite(admin, user, body.code); break;
-      case 'join': await join(admin, req, user, body.code); out = await state(admin, user, todayK, tz); break;
+      case 'join': {
+        const { notify } = await join(admin, req, user, body.code);
+        [out] = await Promise.all([state(admin, user, todayK, tz), notify]); break;
+      }
       case 'remind': out = await remind(admin, req, user, body.ids, todayK); break;
       case 'remove': {
         const mine = await membership(admin, user.id), theirs = await membership(admin, body.userId);

@@ -62,8 +62,8 @@
 | `period_start_set` | начало месячных выбрано карандашом в записи или на экране «Твой цикл» | `days_ago`, `source` (`add` / `profile`), `correction`, `cycle_length`, `length_learned` |
 | `cycle_edit_opened` | карандаш у строки цикла в записи | `where` |
 | `cycle_page_opened` | открыт экран «Твой цикл» | `source` (`profile` / `toast`) |
-| `period_length_set` | «Сколько дней длятся» | `value` (3–7 или `unknown`), `screen` |
-| `cycle_bucket_set` | «Цикл обычно» (онбординг и профиль) | `value`, `screen` |
+| `period_length_set` | «Сколько дней идут месячные» | `value` (3–7 или `unknown`), `screen` |
+| `cycle_bucket_set` | «Раз в сколько дней приходят» (онбординг и профиль) | `value`, `screen` |
 | `symptom_toggled` | чип самочувствия | `symptom`, `selected` |
 | `period_marked` | «Месячные» / «Месячных нет» | `value` |
 | `food_photo_added` | выбрано фото блюда | `source`, `file_type`, `size_kb` |

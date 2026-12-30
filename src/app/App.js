@@ -10,7 +10,7 @@ import { APP_NAME, SUPPORT_URL, LEGAL_DOCS, LEGAL_VERSION, IS_DEMO, BOT_USERNAME
 import { keyOf, addDays, diffDays, nowHM, dayMonth } from '../domain/dates.js';
 import { AGE_MIN, AGE_MAX, CYCLE_LEN_MIN, CYCLE_LEN_MAX, EXAMPLE_MEALS, SYMPTOM_OK, STRESS_STEPS } from '../domain/catalog.js';
 import { gutScore, emptyDay, hasData, weekComfort } from '../domain/score.js';
-import { daysFromLog, inviteCodeFrom, firstName, namesList, STREAK_HORIZON } from '../domain/friends.js';
+import { daysFromLog, inviteCodeFrom, firstName, namesList, STREAK_HORIZON, friendsPollMs } from '../domain/friends.js';
 import { blankProfile, profileTraits, onboardingFlow, parseBodyInput, validHeight, validWeight } from '../domain/profile.js';
 import { buildAiContext, foodContext, aiContextHash } from '../domain/ai-context.js';
 import { normalizeMeal } from '../domain/meal.js';
@@ -25,7 +25,7 @@ import { putPhoto, deletePhoto, getPhotos, withPhotos, mealIds } from '../servic
 import { readDraft, writeDraft, readDraftPhoto, writeDraftPhoto } from '../services/draft.js';
 import { draftForStorage, restoreDraft, draftSections, isDraftEmpty } from '../domain/draft.js';
 import { exportCSV, openDoctorReport } from '../services/export.js';
-import { isTelegram, openTelegramLink, syncBackButton, telegramUser, hapticSelection, hapticSaved, homeScreenPlatform, canAddToHomeScreen, checkHomeScreenStatus, addToHomeScreen, onHomeScreenAdded, telegramStartParam, requestBotWriteAccess, showSettingsButton } from '../services/telegram.js';
+import { isTelegram, openTelegramLink, syncBackButton, telegramUser, hapticSelection, hapticSaved, homeScreenPlatform, canAddToHomeScreen, checkHomeScreenStatus, addToHomeScreen, onHomeScreenAdded, onTelegramActivated, telegramStartParam, requestBotWriteAccess, showSettingsButton } from '../services/telegram.js';
 import { tipPlan, tipRows } from '../domain/personal-tip.js';
 import { readTip, writeTip, tipKey } from '../services/tip.js';
 import { homePromptSnoozed } from '../domain/home-prompt.js';
@@ -46,7 +46,9 @@ const LS_FRIEND_JOIN = 'gt_friend_join';
 const LS_FRIENDS = 'gt_friends'; // последнее состояние «с друзьями» — блок на главной показывается сразу, без ожидания сервера
 const readFriendsCache = () => { try { const v = JSON.parse(localStorage.getItem(LS_FRIENDS) || 'null'); return v && Array.isArray(v.members) ? v : null; } catch (_) { return null; } };
 /** Как часто обновлять друзей с сервера, пока приложение открыто */
-const FRIENDS_REFRESH_MS = 60000;
+const FRIENDS_REFRESH_MS = 5000;
+const FRIENDS_TICK_MS = 1000;
+const FRIENDS_WAIT_MS = 10 * 60000; // столько после «Позвать» проверяем чаще: друг может войти в любой момент
 const TOAST_MS = 3500;
 /** Подряд идущие правки записи — один пересчёт совета */
 const TIP_DELAY_MS = 500;
@@ -225,6 +227,7 @@ export default class App extends Component {
       onSnap: (kind, full) => this.snapSheet(kind, full),
       onClose: () => this.setState({ assistant: false })
     });
+    this.watchFriends();
     if (!this.state.booting) this.onScreenShown();
     const bootTimer = setTimeout(() => this.finishBoot({}), BOOT_TIMEOUT_MS);
     this.hydratePhotos();
@@ -237,6 +240,8 @@ export default class App extends Component {
     }
     if (IS_DEMO) return;
 
+    // приглашение от друга не ждёт загрузки записей
+    if (this.state.profile.onboardedAt) this.maybeJoinFromLink();
     const remote = await store.loadRemote(this.today());
     clearTimeout(bootTimer);
     if (!remote) { this.finishBoot({}); return; }
@@ -694,7 +699,7 @@ export default class App extends Component {
     track('period_length_set', { value: n || 'unknown', screen: this.state.screen });
   }
 
-  /** «Цикл обычно»: до 25 / 26–30 / 31+ — длина цикла; «Разный» — без прогнозов */
+  /** «Раз в сколько дней приходят»: до 25 / 26–30 / 31+ — длина цикла; «Разный» — без прогнозов */
   setCycleBucket(label) {
     if (label === 'Разный') this.updateProfile({ irregular: !this.state.profile.irregular }, 'cycle_irregular');
     else {
@@ -974,9 +979,7 @@ export default class App extends Component {
 
   toggleSymptom(label, target = 'form') {
     const sym = this.gutDraft(target).sym, on = sym.includes(label);
-    let next;
-    if (label === SYMPTOM_OK) next = on ? [] : [SYMPTOM_OK];
-    else next = on ? sym.filter((x) => x !== label) : [...sym.filter((x) => x !== SYMPTOM_OK), label];
+    const next = on ? sym.filter((x) => x !== label) : [...sym.filter((x) => x !== SYMPTOM_OK), label];
     this.setGutDraft(target, { sym: next });
     track('symptom_toggled', { symptom: label, selected: !on, where: target });
   }
@@ -1395,14 +1398,37 @@ export default class App extends Component {
     return f.members.map((m) => (m.me ? { ...m, days: mine } : m));
   }
 
+  /** Новый состав группы — на экран и в копию на устройстве. Ничего не поменялось — не перерисовываем */
+  applyFriends(friends) {
+    this.friendsSeq = (this.friendsSeq || 0) + 1; // ответы на запросы, отправленные раньше, уже устарели
+    if (JSON.stringify(friends) === JSON.stringify(this.state.friends)) return;
+    this.setState({ friends });
+    try { localStorage.setItem(LS_FRIENDS, JSON.stringify(friends)); } catch (_) { /* приватный режим */ }
+  }
+
+  /** Друг вошёл или отметился, пока приложение открыто: перечитываем при возврате и по таймеру */
+  watchFriends() {
+    if (IS_DEMO || !supabase) return;
+    const visible = () => !document.hidden && !this.state.booting && (this.state.screen === 'today' || this.state.screen === 'insights');
+    const back = () => { if (visible()) this.loadFriends(); };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    onTelegramActivated(back);
+    setInterval(() => {
+      const f = this.state.friends;
+      const every = friendsPollMs({ waiting: Date.now() < (this.friendsWaitUntil || 0), inGroup: !!(f && f.group) });
+      if (every && visible() && Date.now() - (this.friendsAt || 0) >= every) this.loadFriends(true);
+    }, FRIENDS_TICK_MS);
+  }
+
   async loadFriends(force = false) {
-    if (IS_DEMO || !supabase || !this.state.profile.onboardedAt) return;
+    if (IS_DEMO || !supabase || !this.state.profile.onboardedAt || this.joining) return;
     if (!force && this.friendsAt && Date.now() - this.friendsAt < FRIENDS_REFRESH_MS) return;
     this.friendsAt = Date.now();
+    const seq = this.friendsSeq = (this.friendsSeq || 0) + 1;
     try {
       const friends = await friendsApi.loadFriends(this.today());
-      this.setState({ friends });
-      try { localStorage.setItem(LS_FRIENDS, JSON.stringify(friends)); } catch (_) { /* приватный режим */ }
+      if (seq === this.friendsSeq) this.applyFriends(friends);
     } catch (e) {
       console.warn('[friends]', e.message);
       if (!this.state.friends) this.setState({ friends: { group: null, me: '', members: [] } });
@@ -1414,19 +1440,21 @@ export default class App extends Component {
     const code = inviteCodeFrom(telegramStartParam());
     let used = '';
     try { used = localStorage.getItem(LS_FRIEND_JOIN) || ''; } catch (_) { /* приватный режим */ }
-    if (!code || code === used || IS_DEMO || !supabase || !this.state.profile.onboardedAt || this.joining) { this.loadFriends(); return; }
+    if (!code || code === used || IS_DEMO || !supabase || !this.state.profile.onboardedAt || this.joining || this.joinTried === code) { this.loadFriends(); return; }
     this.joining = true;
+    this.joinTried = code; // за один запуск — одна попытка
     try {
       const data = await friendsApi.joinFriends(this.today(), code);
       try { localStorage.setItem(LS_FRIEND_JOIN, code); } catch (_) { /* приватный режим */ }
       this.friendsAt = Date.now();
-      this.setState({ friends: data });
+      this.applyFriends(data);
       const others = data.members.filter((m) => !m.me).map((m) => firstName(m.name));
       track('friends_joined', { members: data.members.length });
       if (others.length) this.showToast('Теперь ты трекаешь вместе с ' + namesList(others));
     } catch (e) {
       track('friends_join_failed', { reason: String(e.message || '').slice(0, 80) });
       this.showToast(e.message || 'Не получилось войти по приглашению');
+      this.joining = false;
       this.loadFriends(true);
     } finally {
       this.joining = false;
@@ -1437,6 +1465,7 @@ export default class App extends Component {
     const f = this.state.friends;
     track('friends_invite_clicked', { source, members: f && f.members ? f.members.length : 0 });
     if (IS_DEMO) { this.setState({ friendsModal: { kind: 'invite', code: 'DEMO42' } }); return; }
+    this.friendsWaitUntil = Date.now() + FRIENDS_WAIT_MS;
     const known = f && f.group && f.group.code;
     // ссылка показывается сразу: код придумываем на устройстве, сервер регистрирует его в фоне
     // (если группа уже есть или код занят — вернёт свой, и ссылка в окне обновится)
@@ -1515,7 +1544,7 @@ export default class App extends Component {
       this.setState({ friends: { ...f, members: f.members.filter((m) => m.id !== id) } });
       return;
     }
-    try { this.setState({ friends: await friendsApi.removeFriend(this.today(), id) }); this.showToast('Убрали из трекинга'); }
+    try { this.applyFriends(await friendsApi.removeFriend(this.today(), id)); this.showToast('Убрали из трекинга'); }
     catch (e) { this.showToast('Не получилось убрать. Попробуйте ещё раз'); }
   }
 
@@ -1524,7 +1553,7 @@ export default class App extends Component {
     track('friends_left');
     this.closeFriendsModal();
     if (IS_DEMO) { this.setState({ friends: { group: null, me: 'me', members: [] } }); return; }
-    try { this.setState({ friends: await friendsApi.leaveFriends(this.today()) }); this.showToast('Вы вышли из группы'); }
+    try { this.friendsWaitUntil = 0; this.applyFriends(await friendsApi.leaveFriends(this.today())); this.showToast('Вы вышли из группы'); }
     catch (e) { this.showToast('Не получилось выйти. Попробуйте ещё раз'); }
   }
 

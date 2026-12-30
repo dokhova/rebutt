@@ -207,3 +207,9 @@ export function onHomeScreenAdded(callback) {
   const app = getTelegram();
   if (app && typeof app.onEvent === 'function') app.onEvent('homeScreenAdded', callback);
 }
+
+/** Мини-апп снова на экране: вернулись из чата или развернули (Bot API 8.0) */
+export function onTelegramActivated(callback) {
+  const app = getTelegram();
+  if (app && typeof app.onEvent === 'function') app.onEvent('activated', callback);
+}

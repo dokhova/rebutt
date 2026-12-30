@@ -78,10 +78,10 @@ export function cycleForm(app, where) {
       const on = !p.perLen && (inProfile || !!s.onbPerLenPicked);
       return { label: 'Не знаю', on, cls: chip(on), pick: () => app.setPeriodLength(null) };
     })()]),
-    // «Цикл обычно»: необязательный ответ, дальше длина уточняется по отметкам
+    // «Раз в сколько дней приходят?»: необязательный ответ, дальше длина уточняется по отметкам
     usual: CYCLE_LEN_BUCKETS.map(([label]) => label).concat(['Разный']).map((label) => {
       const on = usualOn === label;
-      return { label, on, cls: chip(on), pick: () => app.setCycleBucket(label) };
+      return { label: label === 'Разный' ? 'По-разному' : label, on, cls: chip(on), pick: () => app.setCycleBucket(label) };
     }),
     options: CYCLE_OPTIONS.map(([id, label]) => ({
       label, icon: ICONS[id], on: !!p[id], cls: 'cf-tile' + (p[id] ? ' on' : ''), pick: () => app.toggleCycleOption(id)

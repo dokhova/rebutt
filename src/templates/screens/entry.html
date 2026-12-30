@@ -10,7 +10,7 @@
     <button class="{{stoolNoneCls}}" onClick="{{setStoolNone}}">Не было</button>
   </div>
   <sc-if value="{{showCarousel}}"><sc-include name="add-carousel"></sc-include></sc-if>
-  <div class="gblock-label">Самочувствие</div>
+  <div class="gblock-label">Что-то беспокоит?</div>
   <div class="chips"><sc-for list="{{symptomChips}}" as="c"><button class="{{c.cls}}" aria-pressed="{{c.on}}" onClick="{{c.pick}}">{{c.label}}</button></sc-for></div>
 </div>
 
