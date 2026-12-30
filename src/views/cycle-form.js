@@ -5,12 +5,14 @@
 import { CYCLE_OPTIONS } from '../domain/catalog.js';
 import { addDays, parseKey } from '../domain/dates.js';
 import { noCyclePhases } from '../domain/profile.js';
-import { CYCLE_LEN_BUCKETS, lenBucket } from '../domain/cycle.js';
+import { lenBucket } from '../domain/cycle.js';
 
 export const STRIP_DAYS = 35; // лента «Когда начались»: 5 недель назад, сегодня — справа
 const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const PERIOD_LENGTHS = [3, 4, 5, 6, 7];
+// длина цикла словами, без счёта дней (ключи — CYCLE_LEN_BUCKETS и «Разный»)
+const USUAL_LABELS = { 'до 25': 'Чаще', '26–30': 'Раз в месяц', '31+': 'Реже', 'Разный': 'Нерегулярно' };
 
 // иконки «Если актуально» (одна линия, 24×24)
 const ICONS = {
@@ -78,10 +80,10 @@ export function cycleForm(app, where) {
       const on = !p.perLen && (inProfile || !!s.onbPerLenPicked);
       return { label: 'Не знаю', on, cls: chip(on), pick: () => app.setPeriodLength(null) };
     })()]),
-    // «Раз в сколько дней приходят?»: необязательный ответ, дальше длина уточняется по отметкам
-    usual: CYCLE_LEN_BUCKETS.map(([label]) => label).concat(['Разный']).map((label) => {
+    // «Как часто приходят?»: необязательный ответ, дальше длина уточняется по отметкам
+    usual: ['26–30', 'до 25', '31+', 'Разный'].map((label) => {
       const on = usualOn === label;
-      return { label: label === 'Разный' ? 'По-разному' : label, on, cls: chip(on), pick: () => app.setCycleBucket(label) };
+      return { label: USUAL_LABELS[label], on, cls: chip(on), pick: () => app.setCycleBucket(label) };
     }),
     options: CYCLE_OPTIONS.map(([id, label]) => ({
       label, icon: ICONS[id], on: !!p[id], cls: 'cf-tile' + (p[id] ? ' on' : ''), pick: () => app.toggleCycleOption(id)

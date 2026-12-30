@@ -699,7 +699,7 @@ export default class App extends Component {
     track('period_length_set', { value: n || 'unknown', screen: this.state.screen });
   }
 
-  /** «Раз в сколько дней приходят»: до 25 / 26–30 / 31+ — длина цикла; «Разный» — без прогнозов */
+  /** «Как часто приходят»: чаще (до 25) / раз в месяц (26–30) / реже (31+) — длина цикла; «Разный» — без прогнозов */
   setCycleBucket(label) {
     if (label === 'Разный') this.updateProfile({ irregular: !this.state.profile.irregular }, 'cycle_irregular');
     else {

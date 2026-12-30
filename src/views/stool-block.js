@@ -2,6 +2,8 @@
 // был / не было, карусель типов (свайп пальцем, стрелки, тап по соседнему), самочувствие, стресс тремя кнопками.
 // target: 'form' — «+», 'edit' — правка записи. Шаблоны — partials/add-carousel.html, screens/add.html, screens/entry.html.
 import { BRISTOL_TYPES, SYMPTOMS, STRESS_STEPS, STRESS_LABELS } from '../domain/catalog.js';
+import { hintCarousel } from '../core/carousel-hint.js';
+import { IS_DEMO } from '../config.js';
 
 const STEP_PX = 104;      // шаг карусели: ширина карточки 80 + промежуток 24 (как в CSS .cinner)
 const DRAG_START_PX = 8;  // меньше — это тап, а не свайп
@@ -47,7 +49,7 @@ export function stoolBlockView(app, target) {
       aria: 'Тип ' + n + ', ' + typeName(n),
       pick: () => { if (Date.now() - dragEndedAt > CLICK_AFTER_DRAG_MS) app.pickBristolType(n, target); }
     })),
-    ctypeName: had ? typeName(sel) : 'Листайте и выберите похожий',
+    ctypeName: had ? typeName(sel) : 'На что похоже?',
     ctypeNum: had ? 'Тип ' + sel : '',
     cdots: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ cls: 'cdot' + (had && n === sel ? ' on' : '') })),
     cprev: () => app.stepBristolType(-1, target),
@@ -56,6 +58,7 @@ export function stoolBlockView(app, target) {
     ctrackRef: (el) => {
       if (!el || el.dataset.touchLock) return;
       el.dataset.touchLock = '1';
+      if (target === 'form' && !had) hintCarousel(el, STEP_PX, !IS_DEMO);
       el.addEventListener('touchmove', (ev) => { if (drag && drag.moved && ev.cancelable) ev.preventDefault(); }, { passive: false });
     },
     cdrag: (e) => {

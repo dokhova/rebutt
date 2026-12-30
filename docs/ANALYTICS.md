@@ -63,7 +63,7 @@
 | `cycle_edit_opened` | карандаш у строки цикла в записи | `where` |
 | `cycle_page_opened` | открыт экран «Твой цикл» | `source` (`profile` / `toast`) |
 | `period_length_set` | «Сколько дней идут месячные» | `value` (3–7 или `unknown`), `screen` |
-| `cycle_bucket_set` | «Раз в сколько дней приходят» (онбординг и профиль) | `value`, `screen` |
+| `cycle_bucket_set` | «Как часто приходят» (онбординг и профиль) | `value`: `до 25` — чаще, `26–30` — раз в месяц, `31+` — реже, `Разный` — нерегулярно, `screen` |
 | `symptom_toggled` | чип самочувствия | `symptom`, `selected` |
 | `period_marked` | «Месячные» / «Месячных нет» | `value` |
 | `food_photo_added` | выбрано фото блюда | `source`, `file_type`, `size_kb` |
