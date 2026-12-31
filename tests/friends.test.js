@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays } from '../src/domain/dates.js';
-import { dayCounts, streakOf, bestStreakOf, weekDays, groupStatus, streakTitle, firstName, namesList, inviteCodeFrom, memberToday } from '../src/domain/friends.js';
+import { friendsPollMs, dayCounts, streakOf, bestStreakOf, weekDays, groupStatus, streakTitle, firstName, namesList, inviteCodeFrom, memberToday } from '../src/domain/friends.js';
 
 const T = '2026-12-06';
 /** Участник, который отмечался в дни из списка (смещения от сегодня: 0 — сегодня, 1 — вчера…) */
@@ -73,4 +73,10 @@ test('друзья: имя, списки, склонение, код пригл�
   assert.equal(inviteCodeFrom('f_7KQ2AB'), '7KQ2AB');
   assert.equal(inviteCodeFrom('promo1'), '');
   assert.equal(memberToday(mem('Маша', 30, [2]), T, addDays).comfort, 80);
+});
+
+test('друзья: ждём приглашённого — проверяем чаще, без группы и приглашения — не проверяем', () => {
+  assert.equal(friendsPollMs({ waiting: true, inGroup: false }), 5000);
+  assert.equal(friendsPollMs({ waiting: false, inGroup: true }), 30000);
+  assert.equal(friendsPollMs({ waiting: false, inGroup: false }), null);
 });
