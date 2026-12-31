@@ -86,10 +86,10 @@
   </div>
 </sc-if>
 
-<!-- Шаг: цикл (только для женщин) — тот же блок, что «Твой цикл» в профиле: partials/cycle-form.html -->
+<!-- Шаг: цикл (только для женщин); «Не учитывать» — в заголовке, чтобы было видно на любом экране — тот же блок, что «Твой цикл» в профиле: partials/cycle-form.html -->
 <sc-if value="{{step.cycle}}">
   <div class="onb-step fade-in">
-    <div class="page-head"><h1 class="title">Твой цикл</h1></div>
+    <div class="page-head cf-head"><h1 class="title">Твой цикл</h1><button class="cf-skip" onClick="{{skipCycle}}">Не учитывать</button></div>
     <sc-include name="cycle-form"></sc-include>
   </div>
 </sc-if>
@@ -103,5 +103,4 @@
       </div>
     </sc-if>
     <button class="{{nextCls}}" onClick="{{next}}">{{nextLabel}}<sc-if value="{{step.consent}}"><svg class="btn-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg></sc-if></button>
-    <sc-if value="{{step.cycle}}"><button class="text-btn" onClick="{{skipCycle}}">Не учитывать цикл</button></sc-if>
 </div>

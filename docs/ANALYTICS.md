@@ -31,7 +31,7 @@
 | Событие | Когда | Свойства |
 |---|---|---|
 | `onboarding_started` | показан первый шаг онбординга новому пользователю | — |
-| `onboarding_skipped` | «Не учитывать цикл» на шаге цикла | `step` (`cycle`) |
+| `onboarding_skipped` | «Не учитывать» на шаге цикла | `step` (`cycle`) |
 | `onboarding_step_viewed` | показ шага | `step`, `step_index` |
 | `onboarding_step_completed` | «Дальше» на шаге | `step` + `sex`, `age`, `has_height`, `has_weight` (about) / `goals`, `goals_count`, `has_custom_goal` (goals) / `cycle_enabled`, `last_period` (cycle) |
 | `onboarding_validation_error` | не заполнены имя/пол | `step`, `missing` |
